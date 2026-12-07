@@ -15,7 +15,7 @@ namespace Emby.Oppo.Oppo
 {
     /// <summary>
     /// Small HTTP server that serves a disc image (ISO) byte for byte, with Range requests, to the OPPO.
-    /// Used to play an ISO over DLNA with the oppo-dv-mkv mod ("DLNA Disc Images"), which reads the image
+    /// Used to play an ISO over DLNA with the player patch 1.6.0+ (or the oppo-dv-mkv mod with "DLNA Disc Images"), which reads the image
     /// through HTTP ranges. Emby's own stream URL cannot be used: for an ISO, the ISO Blu-ray plugin answers
     /// with the main title as an M2TS stream, not with the image itself.
     /// Each file is reachable only through a random token (http://server:port/disc/{token}/{name}.iso).
@@ -87,7 +87,7 @@ namespace Emby.Oppo.Oppo
 
         /// <summary>
         /// Registers a Blu-ray / DVD folder (the folder that contains BDMV or VIDEO_TS) and returns the URL of its root,
-        /// ending in "/". The oppo-dv-mkv mod lists it over WebDAV (PROPFIND) and builds a disc image from it.
+        /// ending in "/". The player lists it over WebDAV (PROPFIND) and builds a disc image from it.
         /// </summary>
         public static string RegisterFolder(string discRoot, string serverAddress, int port, TimeSpan lifetime, ILogger logger)
         {

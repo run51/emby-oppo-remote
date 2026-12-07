@@ -121,8 +121,8 @@ namespace Emby.Oppo
         public bool TvSwitchOnPlay { get; set; } = false;
 
         /// <summary>
-        /// Plays ISO files over DLNA instead of a network share. Requires the oppo-dv-mkv mod on the player
-        /// ("DLNA Disc Images" on); the network share is used if the player does not start within 30 s.
+        /// Plays ISO files over DLNA instead of a network share. Needs the OPPO player patch 1.6.0 or later on the player
+        /// (or the oppo-dv-mkv mod with "DLNA Disc Images" on); the network share is used if the player does not start within 30 s.
         /// </summary>
         public bool DlnaDiscImages { get; set; } = false;
 

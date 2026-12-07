@@ -308,7 +308,7 @@ namespace Emby.Oppo
             string label = _parts.Count > 1 ? " (disc " + (index + 1) + "/" + _parts.Count + ")" : "";   // log only
             try
             {
-                // Main movie as a file (no menus), then the disc image over DLNA (oppo-dv-mkv mod), then the
+                // Main movie as a file (no menus), then the disc image over DLNA (player patch 1.6.0+ or oppo-dv-mkv mod), then the
                 // network share: each one is the fallback of the previous one.
                 _chapters = null;
                 _rendererDeaf = false;
@@ -425,7 +425,7 @@ namespace Emby.Oppo
             !string.IsNullOrEmpty(path) && File.Exists(path) && string.Equals(Path.GetExtension(path), ".iso", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
-        /// Sends the disc image to the player's DLNA renderer (oppo-dv-mkv mod, "DLNA Disc Images") and waits up
+        /// Sends the disc image to the player's DLNA renderer (player patch 1.6.0+, or oppo-dv-mkv mod with "DLNA Disc Images") and waits up
         /// to 45 s for the disc to start. Returns false (after stopping the renderer) so the caller falls back to
         /// the network share.
         /// </summary>
@@ -574,7 +574,7 @@ namespace Emby.Oppo
             IsDiscImage(path) || (!string.IsNullOrEmpty(path) && Directory.Exists(path) && DiscInfo.FindBdmvFolder(path) != null);
 
         /// <summary>
-        /// "Movie without menus" with the oppo-dv-mkv mod: the Blu-ray reduced to its main movie (a virtual disc
+        /// "Movie without menus" with the player patch 1.6.0+ (or the oppo-dv-mkv mod): the Blu-ray reduced to its main movie (a virtual disc
         /// whose navigation plays the main playlist at once, see <see cref="MovieDisc"/>) is served over WebDAV and
         /// played by the OPPO as a disc: Dolby Vision, real chapters and named tracks kept (checked on 1917, UHD
         /// Dolby Vision, 2026-11-20). Returns false so the caller plays the disc normally.

@@ -12,7 +12,7 @@ namespace Emby.Oppo
 {
     /// <summary>
     /// A Blu-ray reduced to its main movie, served as a virtual disc folder (BDMV) over WebDAV to the
-    /// oppo-dv-mkv mod, which plays it as a disc: Dolby Vision and lossless audio kept, unlike the
+    /// player patch 1.6.0+ (or oppo-dv-mkv mod), which plays it as a disc: Dolby Vision and lossless audio kept, unlike the
     /// .m2ts file of "Movie without menus". The disc's own navigation (BD-J menus) is replaced by a minimal
     /// HDMV one that plays the main playlist at once:
     /// - index.bdmv: the disc's header, application info and extension data (UHD / HDR information) kept;

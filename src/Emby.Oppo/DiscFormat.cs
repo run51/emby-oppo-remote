@@ -14,7 +14,7 @@ namespace Emby.Oppo
         public string Kind { get; set; }
         public string Label { get; set; }
         /// <summary>
-        /// "Movie without menus" plays a reduced disc over DLNA (oppo-dv-mkv mod), so it keeps Dolby Vision; false:
+        /// "Movie without menus" plays a reduced disc over DLNA (player patch 1.6.0+ or oppo-dv-mkv mod), so it keeps Dolby Vision; false:
         /// it plays the main movie as a file (HDR10 only). Lets a client offer it without asking the OPPO's state.
         /// </summary>
         public bool MovieDisc { get; set; }

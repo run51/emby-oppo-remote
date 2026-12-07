@@ -277,9 +277,9 @@ namespace Emby.Oppo.Oppo
                 return (false, L10n.T(fr, "Mount refused by the OPPO (" + answer + "). ", "Montage refusé par l'OPPO (" + answer + "). ")
                     + (smb
                         ? L10n.T(fr, "Check the server, the share name (as shared, not a drive path) and the username / password: Windows refuses guests. "
-                                     + "The OPPO only speaks SMB 1, which Windows 10/11 disables: with an Emby server on Windows, prefer \"Play over DLNA\" (oppo-dv-mkv mod).",
+                                     + "The OPPO only speaks SMB 1, which Windows 10/11 disables: with an Emby server on Windows, prefer \"Play over DLNA\" (OPPO player patch 1.6.0 or later, or the oppo-dv-mkv mod).",
                                  "Vérifiez le serveur, le nom du partage (tel que partagé, pas un chemin de disque) et l'utilisateur / mot de passe : Windows refuse les invités. "
-                                     + "L'OPPO ne parle que SMB 1, que Windows 10/11 désactive : avec un serveur Emby sous Windows, préférez « Lire par DLNA » (mod oppo-dv-mkv).")
+                                     + "L'OPPO ne parle que SMB 1, que Windows 10/11 désactive : avec un serveur Emby sous Windows, préférez « Lire par DLNA » (patch du lecteur OPPO 1.6.0 ou plus récent, ou mod oppo-dv-mkv).")
                         : L10n.T(fr, "Check the export path and that the NFS server lets the OPPO's address in (Windows has no NFS server).",
                                  "Vérifiez le chemin de l'export et que le serveur NFS autorise l'adresse de l'OPPO (Windows n'a pas de serveur NFS).")),
                     new List<string>());
@@ -782,7 +782,7 @@ namespace Emby.Oppo.Oppo
 
         /// <summary>
         /// Sends a URL to the player's DLNA renderer and starts it (SetAVTransportURI, then Play). With the
-        /// oppo-dv-mkv mod, a disc image (video/iso, ".iso") is played as a disc, menus included.
+        /// player patch 1.6.0+ (or the oppo-dv-mkv mod), a disc image (video/iso, ".iso") is played as a disc, menus included.
         /// Returns false if the renderer refused or could not be reached.
         /// </summary>
         public async Task<bool> PlayDlna(string url, string title, long size, CancellationToken ct, string mime = "video/iso")

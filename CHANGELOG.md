@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.27.1
+
+Wording only, no change in behaviour. The OPPO player patch 1.6.0 (UDP-205 patch, release v3.40) now plays disc images
+over DLNA by itself: ISO files, Blu-ray and DVD folders and the "movie only" reduced disc play as discs, with pause,
+resume, seek, stop and disc replacement, and nothing to set up. The [oppo-dv-mkv](https://github.com/fandangos/oppo-dv-mkv)
+mod is therefore **no longer required for "Play over DLNA"**: the settings page, the messages and the README now ask for
+the player patch 1.6.0 or later (installed by OPPO USB Music, the Windows app OPPO DAC 7.1, or kept up to date by this
+plugin on a jailbroken player), or the oppo-dv-mkv mod with *DLNA Disc Images* on. If the mod is installed too, the patch
+takes that part over when nothing unexpected is found, else the mod's hook keeps working. **Dolby Vision MKV** still
+needs the oppo-dv-mkv mod (the patch leaves MKV files unchanged).
+
+- Emby.Oppo 0.27.1, Emby.IsoBluray 0.5.2 (unchanged). Android apps unchanged.
+
 ## v0.27.0
 
 Stable release: everything since v0.26.1 (betas 0.27.0-beta1 and 0.27.0-beta2). The settings page's **Update** offers

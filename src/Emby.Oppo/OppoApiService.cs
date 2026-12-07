@@ -368,7 +368,7 @@ namespace Emby.Oppo
         /// <summary>
         /// "Test DLNA" of the settings page (0.24.1): the OPPO's DLNA renderer answers (port 49152); the plugin's film
         /// server serves a small test file; on a jailbroken player, the OPPO itself fetches that file over SSH (the usual
-        /// failure: port 8099 closed by Docker's bridge network or Windows' firewall) and the oppo-dv-mkv mod runs.
+        /// failure: port 8099 closed by Docker's bridge network or Windows' firewall) and the player's DLNA disc-image service runs.
         /// </summary>
         public async Task<object> Post(TestDlna request)
         {
@@ -444,9 +444,9 @@ namespace Emby.Oppo
                 {
                     var outLines = output.Split(new[] { '\n' }, 2);
                     bool mod = int.TryParse(outLines[0].Trim(), out int n) && n > 0;
-                    lines.Add(mod ? L10n.T(Fr, "✔ The oppo-dv-mkv mod is running on the player.", "✔ Le mod oppo-dv-mkv tourne sur l'OPPO.")
-                                  : L10n.T(Fr, "✘ The oppo-dv-mkv mod is not running on the player (Setup → Extras → DLNA Disc Images).",
-                                               "✘ Le mod oppo-dv-mkv ne tourne pas sur l'OPPO (Setup → Extras → DLNA Disc Images)."));
+                    lines.Add(mod ? L10n.T(Fr, "✔ The DLNA disc-image service is running on the player.", "✔ Le service d'images disque DLNA tourne sur l'OPPO.")
+                                  : L10n.T(Fr, "✘ The DLNA disc-image service is not running on the player (needs the OPPO player patch 1.6.0 or later, or the oppo-dv-mkv mod with DLNA Disc Images on).",
+                                               "✘ Le service d'images disque DLNA ne tourne pas sur l'OPPO (il faut le patch du lecteur OPPO 1.6.0 ou plus récent, ou le mod oppo-dv-mkv avec DLNA Disc Images activé)."));
                     bool reached = outLines.Length > 1 && outLines[1].Contains("OPPO-DLNA-TEST");
                     lines.Add(reached ? L10n.T(Fr, "✔ The OPPO reaches the film server.", "✔ L'OPPO joint le serveur de films.")
                         : L10n.T(Fr, "✘ The OPPO cannot reach " + server + ":" + port.ToString(CultureInfo.InvariantCulture) + ": with Docker, use host networking or publish this port; on Windows, allow it in the firewall.",
