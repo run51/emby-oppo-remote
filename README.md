@@ -77,7 +77,7 @@ Developed and tested with Emby Server 4.10 on Linux (Docker on a Synology NAS). 
 
 Open this page in a **web browser** (`http://<server>:8096`): plugin settings pages may not open in the Emby apps. Until the OPPO address is set, the remote shows "OPPO not set up".
 
-<img src="docs/screenshots/settings.jpg" width="600" alt="Settings page: the player's address, then how the OPPO plays your films (over DLNA, recommended, with a Test DLNA button; or from a network share), optional sections folded">
+<img src="docs/screenshots/settings.jpg" width="600" alt="Settings page: the player's address, its vidinfo status, then how the OPPO plays your films (over DLNA, recommended, with a Test DLNA button; or from a network share), optional sections folded">
 
 - **OPPO address**
   - Give the player a fixed IP address.
@@ -157,7 +157,7 @@ The settings page, on a player without SSH (left) and with vidinfo running (righ
 
 <p>
   <img src="docs/screenshots/settings-vidinfo-usb-stick.png" width="440" alt="Player information (vidinfo): not installed, no SSH, Prepare a USB stick">
-  <img src="docs/screenshots/settings-vidinfo-active.png" width="440" alt="Player information (vidinfo): active, player patch 1.5">
+  <img src="docs/screenshots/settings-vidinfo-active.png" width="440" alt="Player information (vidinfo): active, player patch 1.6.0, updated by OPPO USB Music">
 </p>
 
 ### Jailbreak: turn the overlay's Telnet off

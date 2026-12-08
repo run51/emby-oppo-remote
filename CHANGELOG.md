@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.28.0-beta2
+
+Pre-release. Wording and documentation only, no change in behaviour. The settings page now presents **Play over DLNA** as
+the recommended way with the player patch 1.6.0 or later, and the network share (NFS, or SMB 1 with Windows) as the
+fallback: for a player with neither the player patch nor the mod, or if DLNA fails. The old "NFS is recommended, especially
+for BDMV folders" advice is gone. The README says the same, and the settings screenshots are redone (in English).
+
+- Emby.Oppo 0.28.0-beta2, Emby.IsoBluray 0.5.2 (unchanged). Android apps unchanged.
+
 ## v0.28.0-beta1
 
 Pre-release. The plugin reads the player's model (`UDP-203` or `UDP-205`, from the player's HTTP API on port 436) and
