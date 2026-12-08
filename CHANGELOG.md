@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.28.0-beta1
+
+Pre-release. The plugin reads the player's model (`UDP-203` or `UDP-205`, from the player's HTTP API on port 436) and
+shows it on the settings page, and the "UDP-205 only" wording of the vidinfo section is gone: vidinfo is meant for both
+models, which run the same firmware. **The UDP-203 is not tested yet on a real player**, and the player patch release the
+plugin installs is still the UDP-205 one: a version that installs on the UDP-203 comes next, so installing on a 203 may
+still be refused for now. Nothing changes for a UDP-205.
+
+- Emby.Oppo 0.28.0-beta1, Emby.IsoBluray 0.5.2 (unchanged). Android apps unchanged.
+
 ## v0.27.1
 
 Wording only, no change in behaviour. The OPPO player patch 1.6.0 (UDP-205 patch, release v3.40) now plays disc images
