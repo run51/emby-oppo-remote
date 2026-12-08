@@ -94,11 +94,11 @@ Open this page in a **web browser** (`http://<server>:8096`): plugin settings pa
   | `/volume1/Movies` | NFS | `192.168.1.10` | `volume1/Movies` |
   | `/mnt/movies` | SMB | `nas.local` | `Movies` (+ username and password) |
 
-  NFS is recommended, especially for BDMV folders. With DLNA (below), the share is only a fallback.
+  The network share is the way to play on a player with neither the player patch nor the mod, or when DLNA fails.
   **Emby on Windows:** the OPPO cannot use NFS with Windows (no NFS server) and only speaks SMB 1, which Windows 10/11 disables. Use **Play over DLNA** (below) if the player has the player patch 1.6.0 or later (or the oppo-dv-mkv mod). Otherwise, turn SMB 1 on in Windows (*Turn Windows features on or off* → *SMB 1.0/CIFS File Sharing Support*, all its boxes, then restart; SMB 1 is an old protocol, keep it to your home network), share the movies folder and enter its share name (not a drive path) with a Windows username and password; or share the movies from a NAS.
-- **Play over DLNA** (optional, recommended with a modded player)
+- **Play over DLNA** (recommended with the player patch 1.6.0 or later)
   - Needs the **OPPO player patch 1.6.0 or later** (run51/oppo-udp205-usb-dac-7.1) on the player: installed by OPPO USB Music or by the Windows app (OPPO DAC 7.1), or kept up to date by this plugin on a jailbroken player (see *Player information (vidinfo)*). The patch plays ISO files, Blu-ray and DVD folders and the "movie only" reduced disc over DLNA as discs, with pause, resume, seek, stop and disc replacement, and nothing to set up. Or the [oppo-dv-mkv](https://github.com/fandangos/oppo-dv-mkv) mod with **DLNA Disc Images** on (Setup → Extras); when both are installed, the patch takes over that part when nothing unexpected is found, else the mod's hook keeps working.
-- **Dolby Vision MKV** still needs the oppo-dv-mkv mod: the player patch leaves MKV files unchanged.
+  - **Dolby Vision MKV** still needs the oppo-dv-mkv mod: the player patch leaves MKV files unchanged. A player that already has the mod keeps working.
   - The plugin then serves the movie itself and sends it to the player's DLNA renderer, with no share mounted. ISO files (Blu-ray, UHD, DVD), Blu-ray folders and DVD folders (`VIDEO_TS`) play as a disc (menus, Dolby Vision, lossless audio); MKV, MP4 and M2TS files play as files.
   - The plugin listens on its own port (**8099** by default, "Disc image server port"): it must be free on the Emby server and reachable by the player. With Docker, use host networking or publish this port.
   - Blu-ray folders are listed over WebDAV and the player builds the disc from that list: most discs start in 1 to 3 s, a UHD folder with many files can take 10 to 20 s.
