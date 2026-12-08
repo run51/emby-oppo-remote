@@ -52,6 +52,55 @@ namespace Emby.Oppo.Oppo
             _logger = logger;
         }
 
+        // ---------------------------------------------------------------- Model
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> ModelCache =
+            new System.Collections.Concurrent.ConcurrentDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>
+        /// "203" or "205" from the "player_style" of getmainfirmwareversion ("UDP-203" / "UDP-205"), else null
+        /// (not an OPPO UDP-20x answer, e.g. a clone).
+        /// </summary>
+        internal static string ParseModel(string body)
+        {
+            if (string.IsNullOrEmpty(body)) return null;
+            var m = System.Text.RegularExpressions.Regex.Match(body, "\"player_style\"\\s*:\\s*\"\\s*UDP-?(203|205)\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return m.Success ? m.Groups[1].Value : null;
+        }
+
+        /// <summary>The model last read from this address ("203"/"205"), kept while the player is in standby; null if never read.</summary>
+        public static string CachedModel(string host) =>
+            !string.IsNullOrEmpty(host) && ModelCache.TryGetValue(host, out var m) ? m : null;
+
+        /// <summary>
+        /// The player's model ("203" / "205"), read once over HTTP (port 436, getmainfirmwareversion) and cached per
+        /// address: in network standby the HTTP interface is closed, the cached value is returned. Null if unknown.
+        /// </summary>
+        public async Task<string> GetModel(CancellationToken ct)
+        {
+            string cached = CachedModel(_host);
+            if (cached != null) return cached;
+            try
+            {
+                var request = (HttpWebRequest)WebRequest.Create("http://" + _host + ":436/getmainfirmwareversion");
+                request.Timeout = 3000;
+                request.ReadWriteTimeout = 3000;
+                string body;
+                using (ct.Register(request.Abort))
+                using (var response = (HttpWebResponse)await request.GetResponseAsync().ConfigureAwait(false))
+                using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8))
+                    body = await reader.ReadToEndAsync().ConfigureAwait(false);
+                string model = ParseModel(body);
+                if (model != null) ModelCache[_host] = model;
+                return model;
+            }
+            catch (Exception ex) when (!(ex is OperationCanceledException))
+            {
+                _logger.Debug("OPPO getmainfirmwareversion: {0}", ex.Message);
+                return null;
+            }
+        }
+
         // ---------------------------------------------------------------- HTTP 436
 
         private sealed class MoviePlayInfo

@@ -19,7 +19,7 @@ namespace Emby.Oppo.Oppo
 {
     /// <summary>
     /// vidinfo on the player, installed and kept up to date by this plugin. vidinfo (http://PLAYER:8436, see
-    /// <see cref="VidInfo"/>) comes with the UDP-205 player patch of run51/oppo-udp205-usb-dac-7.1, which starts it at
+    /// <see cref="VidInfo"/>) comes with the UDP-203/205 player patch of run51/oppo-udp205-usb-dac-7.1, which starts it at
     /// every start (unless another vidinfo, oppo-dv-mkv's, already serves port 8436) and updates itself at every start
     /// from the server named in its server.conf (update.sh: GET $SERVER/api/oppo-patch/manifest, bundle.tar.gz,
     /// report). This plugin installs that patch in its vidinfo-only configuration (menu.conf app=emby, menu.off,
@@ -348,7 +348,7 @@ namespace Emby.Oppo.Oppo
             "# Emby.Oppo: the player patch asks this Emby server for its updates at every start (vidinfo only)\nSERVER=" + serverUrl + "\n";
 
         private static string StickReadme(string serverUrl) =>
-            "vidinfo for Emby.Oppo (the UDP-205 player patch, vidinfo only)\n\n"
+            "vidinfo for Emby.Oppo (the UDP-203/205 player patch, vidinfo only)\n\n"
             + "1. Unzip this file at the root of a FAT32 USB stick: the folder AutoScript must be at its root.\n"
             + "2. Plug the stick into the rear USB port of the jailbroken OPPO while it is on.\n"
             + "3. The player installs it by itself and opens its tray when it is done (a minute at most): remove the stick.\n"
@@ -356,7 +356,7 @@ namespace Emby.Oppo.Oppo
             + "   again with the stick in.\n\n"
             + "Nothing changes on the player's screen or sound. vidinfo then updates itself from " + serverUrl + " at\n"
             + "every start, without SSH.\n\n"
-            + "vidinfo pour Emby.Oppo (le patch du lecteur UDP-205, vidinfo seul)\n\n"
+            + "vidinfo pour Emby.Oppo (le patch du lecteur UDP-203/205, vidinfo seul)\n\n"
             + "1. Décompresser ce fichier à la racine d'une clé USB FAT32 : le dossier AutoScript doit être à sa racine.\n"
             + "2. Brancher la clé sur le port USB arrière de l'OPPO jailbreaké, allumé.\n"
             + "3. Le lecteur l'installe tout seul et ouvre son tiroir quand c'est fini (une minute au plus) : retirer la clé.\n"

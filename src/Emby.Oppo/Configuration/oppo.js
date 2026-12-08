@@ -105,13 +105,14 @@ define(['loading', 'emby-input', 'emby-button', 'emby-select', 'emby-scroller'],
             testing: 'Testing…',
             testError: '✘ Error during the test.',
             viTitle: 'Player information (vidinfo)',
-            viHelp: 'On a jailbroken UDP-205, vidinfo tells the plugin what the player decodes and sends out (picture, HDR, sound) from the first seconds of a film. Nothing changes on the player\'s screen or sound.',
+            viHelp: 'On a jailbroken UDP-203 or UDP-205, vidinfo tells the plugin what the player decodes and sends out (picture, HDR, sound) from the first seconds of a film. Nothing changes on the player\'s screen or sound.',
             viChecking: 'Checking vidinfo on the players… (up to 30 s)',
             viCheckFailed: 'vidinfo could not be checked.',
             viActive: 'Player information (vidinfo): active, {0}',
             viPatchVer: 'player patch {0}, ',
             viByEmby: 'updated by Emby', viByMusic: 'updated by OPPO USB Music', viByDvmkv: 'provided by oppo-dv-mkv', viByDac: 'installed by the Windows app (OPPO DAC 7.1)', viByPatch: 'provided by the player patch',
-            viOnly205: 'UDP-205 only for now.',
+            viModel: 'OPPO UDP-{0}',
+            viUntested203: 'UDP-203: planned, not tested yet on a real player (the UDP-205 is the one verified).',
             viStale: ' (last seen {0}: the player does not answer now)',
             viLastFailed: 'Its last update from Emby failed: {0}',
             viMissing: 'Player information (vidinfo): not installed',
@@ -229,13 +230,14 @@ define(['loading', 'emby-input', 'emby-button', 'emby-select', 'emby-scroller'],
             testing: 'Test en cours…',
             testError: '✘ Erreur pendant le test.',
             viTitle: 'Infos du lecteur (vidinfo)',
-            viHelp: 'Sur un UDP-205 jailbreaké, vidinfo dit au plugin ce que le lecteur décode et envoie (image, HDR, son), dès les premières secondes d\'un film. Rien ne change à l\'écran ni au son du lecteur.',
+            viHelp: 'Sur un UDP-203 ou UDP-205 jailbreaké, vidinfo dit au plugin ce que le lecteur décode et envoie (image, HDR, son), dès les premières secondes d\'un film. Rien ne change à l\'écran ni au son du lecteur.',
             viChecking: 'Vérification de vidinfo sur les lecteurs… (jusqu\'à 30 s)',
             viCheckFailed: 'vidinfo n\'a pas pu être vérifié.',
             viActive: 'Infos du lecteur (vidinfo) : actif, {0}',
             viPatchVer: 'patch du lecteur {0}, ',
             viByEmby: 'mis à jour par Emby', viByMusic: 'mis à jour par OPPO USB Music', viByDvmkv: 'fourni par oppo-dv-mkv', viByDac: 'installé par l\'appli Windows (OPPO DAC 7.1)', viByPatch: 'fourni par le patch du lecteur',
-            viOnly205: 'UDP-205 seulement pour l\'instant.',
+            viModel: 'OPPO UDP-{0}',
+            viUntested203: 'UDP-203 : prévu, pas encore testé sur un vrai lecteur (le UDP-205 est celui qui est vérifié).',
             viStale: ' (vu le {0} : le lecteur ne répond pas en ce moment)',
             viLastFailed: 'Sa dernière mise à jour depuis Emby a échoué : {0}',
             viMissing: 'Infos du lecteur (vidinfo) : non installé',
@@ -697,7 +699,8 @@ define(['loading', 'emby-input', 'emby-button', 'emby-select', 'emby-scroller'],
                 lines.push('<div class="viLine">' + esc(t('viOff')) + '</div>');
             }
             var name = (res.Players.length > 1 ? esc(p.Name) + ' (' + esc(p.Address) + ') — ' : '');
-            if (buttons) lines.push('<p><em>' + esc(t('viOnly205')) + '</em></p>');
+            if (p.Model === '203') lines.push('<p><em>' + esc(t('viUntested203')) + '</em></p>');
+            if (p.Model) name += esc(fmt(t('viModel'), p.Model)) + ' — ';
             if (name) lines[0] = lines[0].replace(/^<div class="viLine">/, '<div class="viLine">' + name);
             return { stick: stick, html: '<div class="vidinfoPlayer">' + lines.join('') + buttons + '<div class="viResult"></div></div>' };
         }

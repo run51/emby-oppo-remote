@@ -4,7 +4,7 @@ Two Emby Server plugins and an Android app to play your library on an **OPPO UDP
 
 Written from scratch using the OPPO's public IP control protocol and Emby's public plugin API. No third-party code is included.
 
-**New in 0.27: vidinfo installed by the plugin.** On a jailbroken UDP-205, *Player → Player information (vidinfo)* installs it (over SSH, or with a USB stick when the player has no SSH) and keeps it up to date (see [vidinfo](#jailbreak-vidinfo)).
+**New in 0.27: vidinfo installed by the plugin.** On a jailbroken UDP-203 or UDP-205 (203 not tested yet), *Player → Player information (vidinfo)* installs it (over SSH, or with a USB stick when the player has no SSH) and keeps it up to date (see [vidinfo](#jailbreak-vidinfo)).
 
 **New in 0.26.1: a Synology package.** With Emby Server from Package Center, `EmbyOppoIntegration-<version>.spk` installs both plugins through **Package Center → Manual Install** (see [On a Synology NAS](#on-a-synology-nas)).
 
@@ -140,16 +140,16 @@ For a disc (ISO or Blu-ray folder), the player gives its picture (resolution, fr
 
 ### Jailbreak: vidinfo
 
-`vidinfo` is a small program that runs on the player (UDP-205, jailbroken, on OPPO's last firmware). It keeps the player's kernel log and answers over HTTP (port 8436) what the player decodes and sends out. When it answers, the plugin uses it instead of SSH: the OPPO line shows the picture as coloured labels (resolution, frame rate, bit depth, HDR / Dolby Vision) from the first seconds of a film, discs and files alike, and the remote warns when the film's sound goes to the TV instead of the amplifier (amplifier set up in Home Assistant).
+`vidinfo` is a small program that runs on the player (UDP-203 or UDP-205, jailbroken, on OPPO's last firmware). It keeps the player's kernel log and answers over HTTP (port 8436) what the player decodes and sends out. When it answers, the plugin uses it instead of SSH: the OPPO line shows the picture as coloured labels (resolution, frame rate, bit depth, HDR / Dolby Vision) from the first seconds of a film, discs and files alike, and the remote warns when the film's sound goes to the TV instead of the amplifier (amplifier set up in Home Assistant).
 
 The plugin installs it: *Dashboard → Plugins → OPPO → Player → Player information (vidinfo)* shows, for each player, whether vidinfo is active and who keeps it up to date, or offers to install it:
 
 - **Install on the OPPO** when the player lets the plugin in over SSH (root password under *Advanced*): installed over the network, without a USB stick;
 - otherwise **Prepare a USB stick**: a zip to unzip at the root of a USB stick (FAT32); plug the stick into the rear USB port of the jailbroken OPPO while it is on, and remove it when the player opens its tray (a minute at most). SSH is not needed: it is not part of the jailbreak but comes from an optional mod (jb_overlay, SuperSub…).
 
-**UDP-205 only for now:** the player patch that installs vidinfo requires a UDP-205 on firmware 65-0131 (its installer refuses other players, the UDP-203 included).
+**UDP-203 and UDP-205:** the plugin reads the player's model (`player_style` from port 436) and the settings page shows "OPPO UDP-203" or "OPPO UDP-205". The UDP-205 is the verified one. The UDP-203 is planned but not tested yet on a real player, and depends on the player patch release supporting it.
 
-Nothing changes on the player's screen or sound: what is installed is the [UDP-205 player patch](https://github.com/run51/oppo-udp205-usb-dac-7.1) in its vidinfo-only configuration (no Setup menu, no Home tile, nothing on channels 3-8). vidinfo then starts with the player, and the player asks Emby for a newer version at every start and installs it by itself (the plugin takes the patch from that project's latest release on GitHub, at most once a day). The Emby server must be reachable from the player over HTTP (its address is in the stick and shown on the page; in Docker, publish Emby's port on the host's network).
+Nothing changes on the player's screen or sound: what is installed is the [UDP-203/205 player patch](https://github.com/run51/oppo-udp205-usb-dac-7.1) in its vidinfo-only configuration (no Setup menu, no Home tile, nothing on channels 3-8). vidinfo then starts with the player, and the player asks Emby for a newer version at every start and installs it by itself (the plugin takes the patch from that project's latest release on GitHub, at most once a day). The Emby server must be reachable from the player over HTTP (its address is in the stick and shown on the page; in Docker, publish Emby's port on the host's network).
 
 Already there: a player with OPPO USB Music's player patch, or with the oppo-dv-mkv mod, already has vidinfo; the page says so ("updated by OPPO USB Music", "installed by the Windows app (OPPO DAC 7.1)", "provided by oppo-dv-mkv"; with SSH the plugin reads the patch's menu.conf, once a day at most, to tell which app provided it, else "provided by the player patch") and the plugin leaves it alone.
 

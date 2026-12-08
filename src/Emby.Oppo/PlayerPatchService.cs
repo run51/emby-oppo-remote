@@ -74,6 +74,8 @@ namespace Emby.Oppo
         public long At { get; set; }
         /// <summary>The patch's last update outcome reported here ("updated" / "failed" and its result), if recent.</summary>
         public string LastUpdate { get; set; }
+        /// <summary>"203", "205" or null (never read): from the player's getmainfirmwareversion, cached for standby.</summary>
+        public string Model { get; set; }
     }
 
     public sealed class VidinfoStatusResult
@@ -198,6 +200,11 @@ namespace Emby.Oppo
                 PatchVersion = meta?.Version,
                 ServerUrl = ServerUrl(Request),
             };
+            var models = await Task.WhenAll(players.Select(async p =>
+            {
+                using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4)))
+                    return await new OppoClient(p.Address, _json, _logger).GetModel(cts.Token).ConfigureAwait(false);
+            })).ConfigureAwait(false);
             result.Players = players.Select((p, i) =>
             {
                 var probe = probes[i];
@@ -213,6 +220,7 @@ namespace Emby.Oppo
                     Ssh = seen?.Ssh,
                     PatchVersion = seen?.PatchVersion,
                     PatchApp = seen?.PatchApp,
+                    Model = models[i],
                     Stale = probe.Off && seen != null,
                     At = seen?.At ?? 0,
                     LastUpdate = rep != null && (rep.Event == "updated" || rep.Event == "failed") ? rep.Event + ": " + rep.Result : null,

@@ -247,6 +247,8 @@ namespace Emby.Oppo
         public bool MovieDisc { get; set; }
         /// <summary>The player's address is not set in the plugin's settings yet.</summary>
         public bool NotConfigured { get; set; }
+        /// <summary>"203", "205" or null (unknown): read from the player (getmainfirmwareversion), cached for standby.</summary>
+        public string Model { get; set; }
         /// <summary>The remote may offer "Restart the OPPO" (jailbroken player, restart over SSH allowed in the settings).</summary>
         public bool CanRestart { get; set; }
         /// <summary>The film's sound goes to the TV (HDMI 1) instead of the amplifier (oppo-dv-mkv's vidinfo), or null.</summary>
@@ -404,6 +406,7 @@ namespace Emby.Oppo
                     result.SleepEndOfFilm = SleepTimer.EndOfFilm;
                     var config = Plugin.Instance.Configuration;
                     result.MovieDisc = config.DlnaDiscImages;
+                    result.Model = result.Reachable ? await oppo.GetModel(ct).ConfigureAwait(false) : OppoClient.CachedModel(oppo.Host);
                     result.HomeAutomation = !string.IsNullOrWhiteSpace(config.WebhookUrl) || !string.IsNullOrWhiteSpace(config.RemoteAddress) || Amplifier.Configured;
                     var amp = Amplifier.GetState(_json, _logger);
                     var now = session?.NowPlayingItem;
