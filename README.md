@@ -4,7 +4,7 @@ Two Emby Server plugins and an Android app to play your library on an **OPPO UDP
 
 Written from scratch using the OPPO's public IP control protocol and Emby's public plugin API. No third-party code is included.
 
-**New in 0.27: vidinfo installed by the plugin.** On a jailbroken UDP-205, *Player → Player information (vidinfo)* installs it (over SSH, or with a USB stick when the player has no SSH) and keeps it up to date (see [vidinfo](#jailbreak-vidinfo)).
+**New in 0.27: vidinfo installed by the plugin.** On a jailbroken UDP-203 or UDP-205 (203 not tested yet), *Player → Player information (vidinfo)* installs it (over SSH, or with a USB stick when the player has no SSH) and keeps it up to date (see [vidinfo](#jailbreak-vidinfo)).
 
 **New in 0.26.1: a Synology package.** With Emby Server from Package Center, `EmbyOppoIntegration-<version>.spk` installs both plugins through **Package Center → Manual Install** (see [On a Synology NAS](#on-a-synology-nas)).
 
@@ -18,7 +18,7 @@ The interface is available in **English and French**. The language follows the d
 
 | Component | What it does |
 |---|---|
-| **Emby.Oppo** (plugin) | **Playback:** adds the OPPO to Emby's "Play on…" menu. The player plays the original file, either sent over DLNA by the plugin (with the oppo-dv-mkv mod, see below) or from your share over NFS or SMB. Position is reported back to Emby, so resume and watched status work.<br>**Playback options:** audio and subtitle track selection, multi-disc titles, "Movie without menus" for Blu-ray discs, optional webhook for home automation.<br>**Web remote:** browse your libraries (filters by genre, era, video: 4K / Dolby Vision / HDR / 3D, audio: Dolby Atmos / DTS:X / TrueHD / DTS-HD MA / 7.1, duration), open a title page (format badges, including Atmos and DTS:X found in the audio itself), then control playback: chapter thumbnails, what the OPPO outputs as it reports it (resolution and frame rate, HDR or Dolby Vision, sound track) and what the amplifier decodes, transport keys, a D-pad, the OPPO's input and a "Showtime" power scene. French trailers with your own TheMovieDb key.<br>**Updates:** from the plugin's settings page, in one click. |
+| **Emby.Oppo** (plugin) | **Playback:** adds the OPPO to Emby's "Play on…" menu. The player plays the original file, either sent over DLNA by the plugin (with the OPPO player patch 1.6.0 or later, see below) or from your share over NFS or SMB. Position is reported back to Emby, so resume and watched status work.<br>**Playback options:** audio and subtitle track selection, multi-disc titles, "Movie without menus" for Blu-ray discs, optional webhook for home automation.<br>**Web remote:** browse your libraries (filters by genre, era, video: 4K / Dolby Vision / HDR / 3D, audio: Dolby Atmos / DTS:X / TrueHD / DTS-HD MA / 7.1, duration), open a title page (format badges, including Atmos and DTS:X found in the audio itself), then control playback: chapter thumbnails, what the OPPO outputs as it reports it (resolution and frame rate, HDR or Dolby Vision, sound track) and what the amplifier decodes, transport keys, a D-pad, the OPPO's input and a "Showtime" power scene. French trailers with your own TheMovieDb key.<br>**Updates:** from the plugin's settings page, in one click. |
 | **Emby.IsoBluray** (plugin) | Reads inside Blu-ray ISOs and BDMV folders (UDF 2.50, MPLS playlists). Emby then shows the real audio and subtitle tracks, the correct runtime and the format (UHD, HDR…). Blu-ray 3D discs are marked as 3D. |
 | **Android apps** | Fullscreen app for the web remote, with voice search and lock-screen media controls. It comes in two editions:<ul><li>**OPPO**: no home automation.</li><li>**OPPO Home**: adds Showtime, All off and the amplifier volume. The phone's volume keys control the amplifier while the app is open, and while a movie plays even with the screen locked.</li></ul>The interface is served by the plugin, so it updates without reinstalling the app. |
 
@@ -77,7 +77,7 @@ Developed and tested with Emby Server 4.10 on Linux (Docker on a Synology NAS). 
 
 Open this page in a **web browser** (`http://<server>:8096`): plugin settings pages may not open in the Emby apps. Until the OPPO address is set, the remote shows "OPPO not set up".
 
-<img src="docs/screenshots/settings.jpg" width="600" alt="Settings page: the player's address, then how the OPPO plays your films (over DLNA, recommended, with a Test DLNA button; or from a network share), optional sections folded">
+<img src="docs/screenshots/settings.jpg" width="600" alt="Settings page: the player's address, its vidinfo status, then how the OPPO plays your films (over DLNA, recommended, with a Test DLNA button; or from a network share), optional sections folded">
 
 - **OPPO address**
   - Give the player a fixed IP address.
@@ -85,7 +85,7 @@ Open this page in a **web browser** (`http://<server>:8096`): plugin settings pa
   - Click **Test the connection**: it tells whether the player answers (on or in standby) and, if not, why (connection refused: IP control off or another device already connected, the player accepting only one; no answer: wrong address, player off without network standby, or the Emby container cannot reach your network…).
   - **Jailbroken players with the jb_overlay:** the overlay's Telnet must be **off**, otherwise it takes port 23 at boot and the OPPO's IP control cannot use it, even with IP Control "On" in the menus (the remote then shows "OPPO unreachable" and movies take minutes to start). See [Jailbreak: turn the overlay's Telnet off](#jailbreak-turn-the-overlays-telnet-off).
 - **How the OPPO plays your films**: choose one of the two.
-  - **Over DLNA** (recommended): needs the oppo-dv-mkv mod on the player (below). Nothing else to set: click **Test DLNA**. The share mappings are then an optional fallback, folded away.
+  - **Over DLNA** (recommended): needs the OPPO player patch 1.6.0 or later on the player (below). Nothing else to set: click **Test DLNA**. The share mappings are then an optional fallback, folded away.
   - **From a network share**: the OPPO mounts your film folders over NFS or SMB (path mappings below).
 - **Path mappings** (share mode, or as a fallback in DLNA mode): for each library folder, tell the plugin how the OPPO can reach it.
 
@@ -94,10 +94,11 @@ Open this page in a **web browser** (`http://<server>:8096`): plugin settings pa
   | `/volume1/Movies` | NFS | `192.168.1.10` | `volume1/Movies` |
   | `/mnt/movies` | SMB | `nas.local` | `Movies` (+ username and password) |
 
-  NFS is recommended, especially for BDMV folders. With DLNA (below), the share is only a fallback.
-  **Emby on Windows:** the OPPO cannot use NFS with Windows (no NFS server) and only speaks SMB 1, which Windows 10/11 disables. Use **Play over DLNA** (below) if the player has the oppo-dv-mkv mod. Otherwise, turn SMB 1 on in Windows (*Turn Windows features on or off* → *SMB 1.0/CIFS File Sharing Support*, all its boxes, then restart; SMB 1 is an old protocol, keep it to your home network), share the movies folder and enter its share name (not a drive path) with a Windows username and password; or share the movies from a NAS.
-- **Play over DLNA** (optional, recommended with a modded player)
-  - Needs the [oppo-dv-mkv](https://github.com/fandangos/oppo-dv-mkv) mod on the player, with **DLNA Disc Images** on (Setup → Extras).
+  The network share is the way to play on a player with neither the player patch nor the mod, or when DLNA fails.
+  **Emby on Windows:** the OPPO cannot use NFS with Windows (no NFS server) and only speaks SMB 1, which Windows 10/11 disables. Use **Play over DLNA** (below) if the player has the player patch 1.6.0 or later (or the oppo-dv-mkv mod). Otherwise, turn SMB 1 on in Windows (*Turn Windows features on or off* → *SMB 1.0/CIFS File Sharing Support*, all its boxes, then restart; SMB 1 is an old protocol, keep it to your home network), share the movies folder and enter its share name (not a drive path) with a Windows username and password; or share the movies from a NAS.
+- **Play over DLNA** (recommended with the player patch 1.6.0 or later)
+  - Needs the **OPPO player patch 1.6.0 or later** (run51/oppo-udp205-usb-dac-7.1) on the player: installed by OPPO USB Music or by the Windows app (OPPO DAC 7.1), or kept up to date by this plugin on a jailbroken player (see *Player information (vidinfo)*). The patch plays ISO files, Blu-ray and DVD folders and the "movie only" reduced disc over DLNA as discs, with pause, resume, seek, stop and disc replacement, and nothing to set up. Or the [oppo-dv-mkv](https://github.com/fandangos/oppo-dv-mkv) mod with **DLNA Disc Images** on (Setup → Extras); when both are installed, the patch takes over that part when nothing unexpected is found, else the mod's hook keeps working.
+  - **Dolby Vision MKV** still needs the oppo-dv-mkv mod: the player patch leaves MKV files unchanged. A player that already has the mod keeps working.
   - The plugin then serves the movie itself and sends it to the player's DLNA renderer, with no share mounted. ISO files (Blu-ray, UHD, DVD), Blu-ray folders and DVD folders (`VIDEO_TS`) play as a disc (menus, Dolby Vision, lossless audio); MKV, MP4 and M2TS files play as files.
   - The plugin listens on its own port (**8099** by default, "Disc image server port"): it must be free on the Emby server and reachable by the player. With Docker, use host networking or publish this port.
   - Blu-ray folders are listed over WebDAV and the player builds the disc from that list: most discs start in 1 to 3 s, a UHD folder with many files can take 10 to 20 s.
@@ -139,16 +140,16 @@ For a disc (ISO or Blu-ray folder), the player gives its picture (resolution, fr
 
 ### Jailbreak: vidinfo
 
-`vidinfo` is a small program that runs on the player (UDP-205, jailbroken, on OPPO's last firmware). It keeps the player's kernel log and answers over HTTP (port 8436) what the player decodes and sends out. When it answers, the plugin uses it instead of SSH: the OPPO line shows the picture as coloured labels (resolution, frame rate, bit depth, HDR / Dolby Vision) from the first seconds of a film, discs and files alike, and the remote warns when the film's sound goes to the TV instead of the amplifier (amplifier set up in Home Assistant).
+`vidinfo` is a small program that runs on the player (UDP-203 or UDP-205, jailbroken, on OPPO's last firmware). It keeps the player's kernel log and answers over HTTP (port 8436) what the player decodes and sends out. When it answers, the plugin uses it instead of SSH: the OPPO line shows the picture as coloured labels (resolution, frame rate, bit depth, HDR / Dolby Vision) from the first seconds of a film, discs and files alike, and the remote warns when the film's sound goes to the TV instead of the amplifier (amplifier set up in Home Assistant).
 
 The plugin installs it: *Dashboard → Plugins → OPPO → Player → Player information (vidinfo)* shows, for each player, whether vidinfo is active and who keeps it up to date, or offers to install it:
 
 - **Install on the OPPO** when the player lets the plugin in over SSH (root password under *Advanced*): installed over the network, without a USB stick;
 - otherwise **Prepare a USB stick**: a zip to unzip at the root of a USB stick (FAT32); plug the stick into the rear USB port of the jailbroken OPPO while it is on, and remove it when the player opens its tray (a minute at most). SSH is not needed: it is not part of the jailbreak but comes from an optional mod (jb_overlay, SuperSub…).
 
-**UDP-205 only for now:** the player patch that installs vidinfo requires a UDP-205 on firmware 65-0131 (its installer refuses other players, the UDP-203 included).
+**UDP-203 and UDP-205:** the plugin reads the player's model (`player_style` from port 436) and the settings page shows "OPPO UDP-203" or "OPPO UDP-205". The UDP-205 is the verified one. The UDP-203 is planned but not tested yet on a real player, and depends on the player patch release supporting it.
 
-Nothing changes on the player's screen or sound: what is installed is the [UDP-205 player patch](https://github.com/run51/oppo-udp205-usb-dac-7.1) in its vidinfo-only configuration (no Setup menu, no Home tile, nothing on channels 3-8). vidinfo then starts with the player, and the player asks Emby for a newer version at every start and installs it by itself (the plugin takes the patch from that project's latest release on GitHub, at most once a day). The Emby server must be reachable from the player over HTTP (its address is in the stick and shown on the page; in Docker, publish Emby's port on the host's network).
+Nothing changes on the player's screen or sound: what is installed is the [UDP-203/205 player patch](https://github.com/run51/oppo-udp205-usb-dac-7.1) in its vidinfo-only configuration (no Setup menu, no Home tile, nothing on channels 3-8). vidinfo then starts with the player, and the player asks Emby for a newer version at every start and installs it by itself (the plugin takes the patch from that project's latest release on GitHub, at most once a day). The Emby server must be reachable from the player over HTTP (its address is in the stick and shown on the page; in Docker, publish Emby's port on the host's network).
 
 Already there: a player with OPPO USB Music's player patch, or with the oppo-dv-mkv mod, already has vidinfo; the page says so ("updated by OPPO USB Music", "installed by the Windows app (OPPO DAC 7.1)", "provided by oppo-dv-mkv"; with SSH the plugin reads the patch's menu.conf, once a day at most, to tell which app provided it, else "provided by the player patch") and the plugin leaves it alone.
 
@@ -156,7 +157,7 @@ The settings page, on a player without SSH (left) and with vidinfo running (righ
 
 <p>
   <img src="docs/screenshots/settings-vidinfo-usb-stick.png" width="440" alt="Player information (vidinfo): not installed, no SSH, Prepare a USB stick">
-  <img src="docs/screenshots/settings-vidinfo-active.png" width="440" alt="Player information (vidinfo): active, player patch 1.5">
+  <img src="docs/screenshots/settings-vidinfo-active.png" width="440" alt="Player information (vidinfo): active, player patch 1.6.0, updated by OPPO USB Music">
 </p>
 
 ### Jailbreak: turn the overlay's Telnet off
@@ -208,7 +209,7 @@ node tools/make_icons.js
 
 On the title page of a Blu-ray or UHD disc (ISO or folder), **Movie without menus** starts the main movie directly, like the "play main movie" of Zidoo players. The plugin finds the main playlist and plays it in one of two ways:
 
-- **With DLNA playback on (oppo-dv-mkv mod):** the plugin serves the disc reduced to its main movie, a virtual Blu-ray folder whose navigation plays the main playlist at once, and the OPPO plays it as a disc. **Dolby Vision**, lossless audio, the disc's chapters, its named tracks and resume all work, and the movie starts in about a second.
+- **With DLNA playback on (player patch 1.6.0 or later, or the oppo-dv-mkv mod):** the plugin serves the disc reduced to its main movie, a virtual Blu-ray folder whose navigation plays the main playlist at once, and the OPPO plays it as a disc. **Dolby Vision**, lossless audio, the disc's chapters, its named tracks and resume all work, and the movie starts in about a second.
 - **Without the mod:** the clips of the main playlist are served end to end as one .m2ts file over DLNA. Audio and subtitle tracks and the resume point are applied as usual (the remote shows Emby's track names, since the player lists the tracks without languages in this mode). The player has no chapters then: next / previous chapter jump by time to the disc's chapter marks. The button is not offered on **Dolby Vision** discs in this mode: played as a file, the player outputs the HDR10 base layer only.
 
 ## Known limitations
@@ -222,7 +223,7 @@ On the title page of a Blu-ray or UHD disc (ISO or folder), **Movie without menu
 
 - This project is inspired by [Xnoppo](https://github.com/siberian-git/Xnoppo) by siberian-git, the original bridge that turned Emby into a library front end for the OPPO 203/205. Thanks also to jandrop for its [Docker image](https://hub.docker.com/r/jandrop/xnoppo).
 - Many thanks to **doylet8456**, who wrote the scripts I used to launch movies from my Synology NAS with Kodi. They were the starting point of this setup.
-- DLNA playback relies on [oppo-dv-mkv](https://github.com/fandangos/oppo-dv-mkv) by fandangos (Dolby Vision MKV and DLNA disc images on the OPPO). Its documentation and source code describe how the player reads a disc image or a Blu-ray folder over HTTP and WebDAV.
+- DLNA playback was first made possible by [oppo-dv-mkv](https://github.com/fandangos/oppo-dv-mkv) by fandangos (Dolby Vision MKV and DLNA disc images on the OPPO); the player patch 1.6.0 now includes the disc-image part, and Dolby Vision MKV still needs oppo-dv-mkv. Its documentation and source code describe how the player reads a disc image or a Blu-ray folder over HTTP and WebDAV.
 - The remote's fonts are [Inter](https://rsms.me/inter/), Inter Tight and [IBM Plex Mono](https://github.com/IBM/plex), under the SIL Open Font License (texts in `src/Emby.Oppo/Remote/fonts`).
 - French trailers: this product uses the TMDB API but is not endorsed or certified by TMDB.
 - OPPO is a trademark of its owner. This is an unofficial project, not affiliated with or endorsed by OPPO.
