@@ -266,19 +266,25 @@ namespace Emby.Oppo
         /// </summary>
         public async Task<object> Post(TvPair request)
         {
-            var config = Plugin.Instance.Configuration;
             string host = TvHost(request.Address);
+            string knownKey = null;
+            lock (AdminAccess.ConfigLock)
+            {
+                var current = Plugin.Instance.Configuration;
+                if (host == current.TvAddress) knownKey = current.TvClientKey;
+            }
             if (host.Length == 0) return new TvResult { Message = L10n.T(Fr, "Enter the TV's IP address first.", "Indiquez d'abord l'adresse IP de la télé.") };
             try
             {
                 using (var tv = new TvLg(host, _json, _logger))
                 using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(80)))
                 {
-                    string key = await tv.Connect(host == config.TvAddress ? config.TvClientKey : null, TimeSpan.FromSeconds(60), cts.Token).ConfigureAwait(false);
+                    string key = await tv.Connect(knownKey, TimeSpan.FromSeconds(60), cts.Token).ConfigureAwait(false);
                     string mac = await tv.MacAddress(cts.Token).ConfigureAwait(false);
                     var inputs = await tv.Inputs(cts.Token).ConfigureAwait(false);
                     lock (AdminAccess.ConfigLock)
                     {
+                        var config = Plugin.Instance.Configuration;   // read after the pairing, inside the lock: the settings page may have saved meanwhile
                         config.TvAddress = host;
                         config.TvClientKey = key ?? "";
                         if (mac != null) config.TvMacAddress = mac;

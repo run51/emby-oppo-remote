@@ -446,13 +446,20 @@ namespace Emby.Oppo
         internal static readonly TimeSpan StateReuse = TimeSpan.FromMilliseconds(1500);
         internal static readonly TimeSpan SlowRefresh = TimeSpan.FromSeconds(10);
 
+        /// <summary>After a command (key, seek, track, input): the next State must read the player again, not reuse a computation that began before it.</summary>
+        internal static void InvalidateState()
+        {
+            lock (StateLock) StateEntries.Clear();
+            SlowOutputs = null;
+        }
+
         private static long NowMs() => System.Diagnostics.Stopwatch.GetTimestamp() * 1000 / System.Diagnostics.Stopwatch.Frequency;
 
         private sealed class StateEntry { public Task<RemoteStateResult> Task; public long DoneAt = long.MaxValue; }
         private static readonly object StateLock = new object();
         private static readonly Dictionary<string, StateEntry> StateEntries = new Dictionary<string, StateEntry>();
 
-        private sealed class SlowOutput { public string Key, Video, Audio, Subtitle; public DateTime At; }
+        private sealed class SlowOutput { public string Key, Hdr, Qat, Qst; public DateTime At; }
         private static volatile SlowOutput SlowOutputsValue;
         private static SlowOutput SlowOutputs { get { return SlowOutputsValue; } set { SlowOutputsValue = value; } }
 
@@ -588,29 +595,27 @@ namespace Emby.Oppo
                         {
                             bool fr = Fr;
                             // #QHS / #QAT / #QST are IP-control queries: asked again after 10 s, or when the title or the chapter changes.
-                            string slowKey = oppo.Host + "|" + result.ItemId + "|" + result.Title + "|" + result.Chapter + "|" + fr + "|" + (vidPicture == null) + "|" + (menuAudio ?? "");
-                            var cached = SlowOutputs;
-                            if (cached != null && cached.Key == slowKey && DateTime.UtcNow - cached.At < SlowRefresh)
+                            // The raw replies are cached (language-independent); labels are made after, in the caller's language.
+                            string slowKey = oppo.Host + "|" + result.ItemId + "|" + result.Title + "|" + result.Chapter + "|" + (vidPicture == null) + "|" + (menuAudio ?? "");
+                            var slow = SlowOutputs;
+                            if (slow == null || slow.Key != slowKey || DateTime.UtcNow - slow.At >= SlowRefresh)
                             {
-                                if (vidPicture == null) result.OutputVideo = cached.Video;
-                                result.OutputAudio = cached.Audio;
-                                result.OutputSubtitle = cached.Subtitle;
+                                slow = new SlowOutput { Key = slowKey, At = DateTime.UtcNow };
+                                if (vidPicture == null) slow.Hdr = Value(await oppo.Command("QHS", ct).ConfigureAwait(false), "QHS");
+                                if (menuAudio == null) slow.Qat = Value(await oppo.Command("QAT", ct).ConfigureAwait(false), "QAT");
+                                slow.Qst = Value(await oppo.Command("QST", ct).ConfigureAwait(false), "QST");
+                                SlowOutputs = slow;
                             }
-                            else
-                            {
                             if (vidPicture == null)
                             {
-                                string hdr = Value(await oppo.Command("QHS", ct).ConfigureAwait(false), "QHS");
-                                string output = HdrLabel(hdr);
+                                string output = HdrLabel(slow.Hdr);
                                 // "HDR10 → Dolby Vision" when the player converts the source (its "Dolby Vision" HDR setting).
                                 // An HDR10 or SDR source sent out in Dolby Vision: the player converts it.
                                 if ((decoded?.SourceHdr == "HDR10" || decoded?.SourceHdr == "SDR") && output == "Dolby Vision") output = decoded.SourceHdr + " → " + output;
                                 result.OutputVideo = string.Join(" · ", new[] { picture, output }.Where(x => !string.IsNullOrEmpty(x)));
                             }
-                            result.OutputAudio = menuAudio ?? TrackLabel(Value(await oppo.Command("QAT", ct).ConfigureAwait(false), "QAT"), true, fr, false);
-                            result.OutputSubtitle = TrackLabel(Value(await oppo.Command("QST", ct).ConfigureAwait(false), "QST"), false, fr);
-                            SlowOutputs = new SlowOutput { Key = slowKey, At = DateTime.UtcNow, Video = result.OutputVideo, Audio = result.OutputAudio, Subtitle = result.OutputSubtitle };
-                            }
+                            result.OutputAudio = menuAudio ?? TrackLabel(slow.Qat, true, fr, false);
+                            result.OutputSubtitle = TrackLabel(slow.Qst, false, fr);
                         }
                         // Without vidinfo: the same coloured labels, read back from the line (0.25.0-beta6)
                         if (vidPicture == null && result.OutputVideo != null) result.OutputPicture = VidInfo.PartsFromText(result.OutputVideo);
@@ -687,6 +692,12 @@ namespace Emby.Oppo
         /// input, amplifier on), or the reverse ("seance_off", then the OPPO is powered off).
         /// </summary>
         public async Task<object> Post(RemoteSeance request)
+        {
+            try { return await DoRemoteSeance(request).ConfigureAwait(false); }
+            finally { InvalidateState(); }
+        }
+
+        private async Task<object> DoRemoteSeance(RemoteSeance request)
         {
             var oppo = Oppo;
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
@@ -776,6 +787,12 @@ namespace Emby.Oppo
         }
 
         public async Task<object> Post(RemoteSourceSet request)
+        {
+            try { return await DoRemoteSourceSet(request).ConfigureAwait(false); }
+            finally { InvalidateState(); }
+        }
+
+        private async Task<object> DoRemoteSourceSet(RemoteSourceSet request)
         {
             if (request.Id < 0 || request.Id > 6) return new SourceState { Message = L10n.T(Fr, "Unknown input", "Entrée inconnue") };
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
@@ -1061,6 +1078,12 @@ namespace Emby.Oppo
 
         public async Task<object> Post(RemoteKey request)
         {
+            try { return await DoRemoteKey(request).ConfigureAwait(false); }
+            finally { InvalidateState(); }
+        }
+
+        private async Task<object> DoRemoteKey(RemoteKey request)
+        {
             string code = (request.Code ?? "").Trim().ToUpperInvariant();
             if (!AllowedKeys.Contains(code)) return new RemoteActionResult { Message = L10n.T(Fr, "Unknown key: ", "Touche inconnue : ") + code };
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(code == "PON" ? 15 : 10)))
@@ -1076,6 +1099,12 @@ namespace Emby.Oppo
 
         public async Task<object> Post(RemoteAudio request)
         {
+            try { return await DoRemoteAudio(request).ConfigureAwait(false); }
+            finally { InvalidateState(); }
+        }
+
+        private async Task<object> DoRemoteAudio(RemoteAudio request)
+        {
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
             {
                 bool ok = await Oppo.SelectAudio(request.Index, cts.Token).ConfigureAwait(false);
@@ -1085,6 +1114,12 @@ namespace Emby.Oppo
         }
 
         public async Task<object> Post(RemoteSubtitle request)
+        {
+            try { return await DoRemoteSubtitle(request).ConfigureAwait(false); }
+            finally { InvalidateState(); }
+        }
+
+        private async Task<object> DoRemoteSubtitle(RemoteSubtitle request)
         {
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
             {
@@ -1149,9 +1184,10 @@ namespace Emby.Oppo
         {
             if (!IsAdmin) { var refused = AutoSettings(); refused.Message = AdminAccess.Refusal(Fr); return refused; }
             int Mode(int v) => v >= -1 && v < PictureSettings.Profiles ? v : -1;
-            var c = Plugin.Instance.Configuration;
+            PluginConfiguration c;
             lock (AdminAccess.ConfigLock)
             {
+                c = Plugin.Instance.Configuration;   // read inside the lock: UpdateConfiguration swaps the object
                 c.AutoPicture = request.Enabled;
                 c.AutoPictureDv = Mode(request.Dv);
                 c.AutoPictureHdr = Mode(request.Hdr);
@@ -1214,6 +1250,12 @@ namespace Emby.Oppo
         }
 
         public async Task<object> Post(RemoteSeek request)
+        {
+            try { return await DoRemoteSeek(request).ConfigureAwait(false); }
+            finally { InvalidateState(); }
+        }
+
+        private async Task<object> DoRemoteSeek(RemoteSeek request)
         {
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
             {
