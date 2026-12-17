@@ -273,32 +273,39 @@ namespace Emby.Oppo
             using (var process = Process.Start(psi))
             {
                 if (process == null) return false;
-                var stderr = process.StandardError.ReadToEndAsync();
-                var stdout = process.StandardOutput.ReadToEndAsync();
-                if (input != null)
+                try
                 {
-                    try
+                    var stderr = process.StandardError.ReadToEndAsync();
+                    var stdout = process.StandardOutput.ReadToEndAsync();
+                    if (input != null)
                     {
-                        await process.StandardInput.BaseStream.WriteAsync(input, 0, input.Length, ct).ConfigureAwait(false);
+                        try
+                        {
+                            await process.StandardInput.BaseStream.WriteAsync(input, 0, input.Length, ct).ConfigureAwait(false);
+                        }
+                        catch (IOException) { /* ffmpeg stopped reading before the end: expected */ }
+                        try { process.StandardInput.Close(); } catch (IOException) { }
                     }
-                    catch (IOException) { /* ffmpeg stopped reading before the end: expected */ }
-                    try { process.StandardInput.Close(); } catch (IOException) { }
+                    var exited = Task.Run(() => process.WaitForExit(30000));
+                    if (!await exited.ConfigureAwait(false))
+                    {
+                        try { process.Kill(); } catch (Exception) { }
+                        _logger.Info("OPPO: chapter thumbnail took too long to produce, giving up ({0})", _ffmpeg);
+                        return false;
+                    }
+                    string error = await stderr.ConfigureAwait(false);
+                    await stdout.ConfigureAwait(false);
+                    if (process.ExitCode != 0)
+                    {
+                        _logger.Debug("OPPO: ffmpeg (thumbnail) failed: {0}", error.Length > 300 ? error.Substring(0, 300) : error);
+                        return false;
+                    }
+                    return true;
                 }
-                var exited = Task.Run(() => process.WaitForExit(30000));
-                if (!await exited.ConfigureAwait(false))
+                finally
                 {
-                    try { process.Kill(); } catch (Exception) { }
-                    _logger.Info("OPPO: chapter thumbnail took too long to produce, giving up ({0})", _ffmpeg);
-                    return false;
+                    try { if (!process.HasExited) process.Kill(); } catch (Exception) { }   // cancelled or failed: never leave ffmpeg running
                 }
-                string error = await stderr.ConfigureAwait(false);
-                await stdout.ConfigureAwait(false);
-                if (process.ExitCode != 0)
-                {
-                    _logger.Debug("OPPO: ffmpeg (thumbnail) failed: {0}", error.Length > 300 ? error.Substring(0, 300) : error);
-                    return false;
-                }
-                return true;
             }
         }
     }

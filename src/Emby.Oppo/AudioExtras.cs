@@ -315,15 +315,22 @@ namespace Emby.Oppo
             using (var process = new Process { StartInfo = new ProcessStartInfo(_ffmpeg, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true } })
             {
                 process.Start();
-                var errors = process.StandardError.ReadToEndAsync();
-                var output = new MemoryStream();
-                var copy = process.StandardOutput.BaseStream.CopyToAsync(output, 81920, ct);
-                var done = Task.Run(() => process.WaitForExit(60000), ct);
-                await Task.WhenAll(copy, done).ConfigureAwait(false);
-                if (!process.HasExited) { try { process.Kill(); } catch { } }
-                string err = await errors.ConfigureAwait(false);
-                if (output.Length == 0 && !string.IsNullOrWhiteSpace(err)) _logger.Debug("OPPO: ffmpeg (audio) failed: {0}", err.Trim());
-                return output.ToArray();
+                try
+                {
+                    var errors = process.StandardError.ReadToEndAsync();
+                    var output = new MemoryStream();
+                    var copy = process.StandardOutput.BaseStream.CopyToAsync(output, 81920, ct);
+                    var done = Task.Run(() => process.WaitForExit(60000), ct);
+                    await Task.WhenAll(copy, done).ConfigureAwait(false);
+                    string err = await errors.ConfigureAwait(false);
+                    if (output.Length == 0 && !string.IsNullOrWhiteSpace(err)) _logger.Debug("OPPO: ffmpeg (audio) failed: {0}", err.Trim());
+                    return output.ToArray();
+                }
+                finally
+                {
+                    // Cancelled, timed out or failed: never leave ffmpeg running.
+                    try { if (!process.HasExited) process.Kill(); } catch (Exception) { }
+                }
             }
         }
 
