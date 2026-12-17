@@ -267,6 +267,7 @@ namespace Emby.Oppo
 
     public sealed class RemoteStateResult
     {
+        internal RemoteStateResult Clone() => (RemoteStateResult)MemberwiseClone();
         /// <summary>Emby session of the OPPO (to start a movie on it), empty if the OPPO is not configured.</summary>
         public string SessionId { get; set; }
         public string DeviceName { get; set; }
@@ -439,10 +440,52 @@ namespace Emby.Oppo
 
         // ---------------------------------------------------------------- API
 
+        // ---- One State computation shared by every open remote (0.29.0-beta5). Each remote polls every ~2 s and a
+        // computation asks the player several things, some over IP control (one client at a time, through the
+        // multiplexer): callers share the one in flight, and its result is reused for a short time.
+        internal static readonly TimeSpan StateReuse = TimeSpan.FromMilliseconds(1500);
+        internal static readonly TimeSpan SlowRefresh = TimeSpan.FromSeconds(10);
+
+        private static long NowMs() => System.Diagnostics.Stopwatch.GetTimestamp() * 1000 / System.Diagnostics.Stopwatch.Frequency;
+
+        private sealed class StateEntry { public Task<RemoteStateResult> Task; public long DoneAt = long.MaxValue; }
+        private static readonly object StateLock = new object();
+        private static readonly Dictionary<string, StateEntry> StateEntries = new Dictionary<string, StateEntry>();
+
+        private sealed class SlowOutput { public string Key, Video, Audio, Subtitle; public DateTime At; }
+        private static volatile SlowOutput SlowOutputsValue;
+        private static SlowOutput SlowOutputs { get { return SlowOutputsValue; } set { SlowOutputsValue = value; } }
+
         public async Task<object> Get(RemoteState request)
         {
+            bool tracks = request.Tracks, fr = Fr;
+            string key = (tracks ? "t" : "n") + (fr ? "f" : "e");
+            StateEntry entry;
+            lock (StateLock)
+            {
+                if (!StateEntries.TryGetValue(key, out entry) || (entry.DoneAt != long.MaxValue && NowMs() - entry.DoneAt > (long)StateReuse.TotalMilliseconds))
+                {
+                    var fresh = new StateEntry();
+                    fresh.Task = RunState(fresh, tracks);
+                    StateEntries[key] = entry = fresh;
+                }
+            }
+            var shared = await entry.Task.ConfigureAwait(false);
+            var mine = shared.Clone();
+            mine.IsAdmin = IsAdmin;
+            return mine;
+        }
+
+        private async Task<RemoteStateResult> RunState(StateEntry entry, bool tracks)
+        {
+            try { return await Task.Run(() => ComputeState(tracks)).ConfigureAwait(false); }
+            finally { entry.DoneAt = NowMs(); }
+        }
+
+        private async Task<RemoteStateResult> ComputeState(bool tracks)
+        {
             int pictureMode = PictureSettings.CurrentMode;
-            var result = new RemoteStateResult { IsAdmin = IsAdmin, CanRestart = Plugin.Instance.Configuration.SshRestart, PictureMode = pictureMode >= 0 ? pictureMode : (int?)null };
+            var result = new RemoteStateResult { CanRestart = Plugin.Instance.Configuration.SshRestart, PictureMode = pictureMode >= 0 ? pictureMode : (int?)null };
             // Not set up yet: the remote says where to set the player's address (it used to stay on
             // "Connecting…" with "Emby is not responding", the request failing; forum report, 2026-11-20).
             if (string.IsNullOrWhiteSpace(Plugin.Instance.Configuration.OppoAddress))
@@ -510,13 +553,13 @@ namespace Emby.Oppo
                         var decoded = DecoderInfo.Current;
                         // oppo-dv-mkv's vidinfo (jailbroken player): what the player decodes and sends out, from the
                         // driver's own status, from the start of the film; the source's HDR and its conversion included.
-                        string vidPicture = request.Tracks ? VidInfo.Picture(await VidInfo.Get(oppo.Host, _json, _logger, ct).ConfigureAwait(false), Fr) : null;
+                        string vidPicture = tracks ? VidInfo.Picture(await VidInfo.Get(oppo.Host, _json, _logger, ct).ConfigureAwait(false), Fr) : null;
                         if (vidPicture != null)
                         {
                             result.OutputVideo = vidPicture;
                             result.OutputPicture = VidInfo.Parts(await VidInfo.Get(oppo.Host, _json, _logger, ct).ConfigureAwait(false));
                         }
-                        else if (request.Tracks)
+                        else if (tracks)
                         {
                             picture = await oppo.GetVideoFormat(Fr, ct).ConfigureAwait(false);
                             if (decoded == null) DecoderInfo.Capture(oppo.Host, _logger, true);
@@ -528,12 +571,12 @@ namespace Emby.Oppo
                         // From the start of the film, without the IP queries that a disc may leave unanswered: the
                         // sound track the OPPO's own audio menu has selected (HTTP, e.g. "1/2 Français DTS-HD MA 5.1"), and
                         // its Dolby Vision output as its decoder logged it. #QHS / #QAT / #QST after 90 s, as before.
-                        List<OppoClient.TrackEntry> audioMenu = request.Tracks ? await oppo.GetTrackMenu(true, ct).ConfigureAwait(false) : null;
+                        List<OppoClient.TrackEntry> audioMenu = tracks ? await oppo.GetTrackMenu(true, ct).ConfigureAwait(false) : null;
                         string menuAudio = audioMenu?.FirstOrDefault(t => t.selected)?.name;
                         menuAudio = menuAudio == null ? null : System.Text.RegularExpressions.Regex.Replace(menuAudio, @"^\s*\d+/\d+\s*", "").Trim();
                         if (string.IsNullOrEmpty(menuAudio)) menuAudio = null;     // a file's tracks have no name ("2/5")
                         menuAudio = AudioFormatOnly(menuAudio);                     // the signal, not the language (user's choice)
-                        if (request.Tracks && !(status.Duration.TotalSeconds > 300 && status.Position.TotalSeconds > 90))
+                        if (tracks && !(status.Duration.TotalSeconds > 300 && status.Position.TotalSeconds > 90))
                         {
                             string early = decoded == null ? null : decoded.SourceHdr == "Dolby Vision" ? "Dolby Vision"
                                 : decoded.ToDolbyVision ? (decoded.SourceHdr != null ? decoded.SourceHdr + " → Dolby Vision" : "Dolby Vision") : null;
@@ -541,9 +584,20 @@ namespace Emby.Oppo
                             if (video.Length > 0 && vidPicture == null) result.OutputVideo = video;
                             if (menuAudio != null) result.OutputAudio = menuAudio;
                         }
-                        if (request.Tracks && status.Duration.TotalSeconds > 300 && status.Position.TotalSeconds > 90)
+                        if (tracks && status.Duration.TotalSeconds > 300 && status.Position.TotalSeconds > 90)
                         {
                             bool fr = Fr;
+                            // #QHS / #QAT / #QST are IP-control queries: asked again after 10 s, or when the title or the chapter changes.
+                            string slowKey = oppo.Host + "|" + result.ItemId + "|" + result.Title + "|" + result.Chapter + "|" + fr + "|" + (vidPicture == null) + "|" + (menuAudio ?? "");
+                            var cached = SlowOutputs;
+                            if (cached != null && cached.Key == slowKey && DateTime.UtcNow - cached.At < SlowRefresh)
+                            {
+                                if (vidPicture == null) result.OutputVideo = cached.Video;
+                                result.OutputAudio = cached.Audio;
+                                result.OutputSubtitle = cached.Subtitle;
+                            }
+                            else
+                            {
                             if (vidPicture == null)
                             {
                                 string hdr = Value(await oppo.Command("QHS", ct).ConfigureAwait(false), "QHS");
@@ -555,10 +609,12 @@ namespace Emby.Oppo
                             }
                             result.OutputAudio = menuAudio ?? TrackLabel(Value(await oppo.Command("QAT", ct).ConfigureAwait(false), "QAT"), true, fr, false);
                             result.OutputSubtitle = TrackLabel(Value(await oppo.Command("QST", ct).ConfigureAwait(false), "QST"), false, fr);
+                            SlowOutputs = new SlowOutput { Key = slowKey, At = DateTime.UtcNow, Video = result.OutputVideo, Audio = result.OutputAudio, Subtitle = result.OutputSubtitle };
+                            }
                         }
                         // Without vidinfo: the same coloured labels, read back from the line (0.25.0-beta6)
                         if (vidPicture == null && result.OutputVideo != null) result.OutputPicture = VidInfo.PartsFromText(result.OutputVideo);
-                        if (request.Tracks)
+                        if (tracks)
                         {
                             result.Audio = (audioMenu ?? new List<OppoClient.TrackEntry>())
                                 .Select(t => new RemoteTrack { Index = t.index, Name = t.name, Selected = t.selected }).ToArray();
