@@ -116,7 +116,7 @@ namespace Emby.Oppo
 
     /// <summary>
     /// The update requests of the player patch installed by this plugin (<see cref="PlayerPatch"/>): unauthenticated,
-    /// as OPPO USB Music's (the player has no Emby account). They give only the public patch and record its reports.
+    /// as OPPO USB Music's (the player has no Emby account), but only for the configured players' addresses. They give only the public patch and record its reports.
     /// </summary>
     public sealed class PlayerPatchUpdateService : IService, IRequiresRequest
     {
@@ -129,8 +129,16 @@ namespace Emby.Oppo
 
         public IRequest Request { get; set; }
 
+        /// <summary>Only the configured players (their address, as the TV page does) may use these routes: update.sh runs on the player itself.</summary>
+        private void OnlyPlayers()
+        {
+            if (Emby.Oppo.TvPage.TvPageAccess.Player(Request.RemoteIp?.ToString(), Emby.Oppo.TvPage.TvPageHost.Players()) == null)
+                throw new System.Security.SecurityException("not a configured player");
+        }
+
         public async Task<object> Get(PatchManifest request)
         {
+            OnlyPlayers();
             if (!string.IsNullOrEmpty(request.Have))
                 PlayerPatch.Record(Request.RemoteIp?.ToString(), request.Have, request.Mchfix, "check", null, null);
             var meta = await PlayerPatch.Ensure().ConfigureAwait(false);
@@ -140,6 +148,7 @@ namespace Emby.Oppo
 
         public object Get(PatchBundle request)
         {
+            OnlyPlayers();
             if (!File.Exists(PlayerPatch.BundlePath)) throw new FileNotFoundException("no player patch");
             return PatchResults.Stream(_resultFactory, Request, new FileStream(PlayerPatch.BundlePath, FileMode.Open, FileAccess.Read, FileShare.Read),
                 "application/gzip");
@@ -147,6 +156,7 @@ namespace Emby.Oppo
 
         public object Get(PatchReport request)
         {
+            OnlyPlayers();
             if (request.Event != "updated" && request.Event != "failed") throw new ArgumentException("event");
             PlayerPatch.Record(Request.RemoteIp?.ToString(), request.Have, request.Mchfix, request.Event, request.To, request.Result);
             return PatchResults.Text(_resultFactory, Request, "ok\n");
@@ -316,7 +326,7 @@ namespace Emby.Oppo
                 foreach (var key in headers.Keys)
                     if (string.Equals(key, name, StringComparison.OrdinalIgnoreCase)) return headers.Get(key)?.Trim();
             }
-            catch (Exception) { }
+            catch (Exception ex) { PlayerPatch.Debug("OPPO: request header not read: {0}", ex.Message); }
             return null;
         }
     }
