@@ -241,6 +241,10 @@ namespace Emby.Oppo
 
     public sealed class PictureAutoResult
     {
+        /// <summary>The caller is an Emby administrator (only they can save this).</summary>
+        public bool IsAdmin { get; set; }
+        /// <summary>Set when the save was refused.</summary>
+        public string Message { get; set; }
         public bool Enabled { get; set; }
         public int Dv { get; set; }
         public int Hdr { get; set; }
@@ -299,6 +303,8 @@ namespace Emby.Oppo
         public string Model { get; set; }
         /// <summary>The remote may offer "Restart the OPPO" (jailbroken player, restart over SSH allowed in the settings).</summary>
         public bool CanRestart { get; set; }
+        /// <summary>The caller is an Emby administrator (restart and settings saves are for them only).</summary>
+        public bool IsAdmin { get; set; }
         /// <summary>The film's sound goes to the TV (HDMI 1) instead of the amplifier (oppo-dv-mkv's vidinfo), or null.</summary>
         public SoundWatch.Alert SoundAlert { get; set; }
     }
@@ -341,11 +347,18 @@ namespace Emby.Oppo
 
         private readonly IMediaEncoder _mediaEncoder;
         private readonly IApplicationPaths _paths;
+        private readonly IAuthorizationContext _authContext;
+        private readonly IUserManager _userManager;
+
+        private bool IsAdmin => AdminAccess.IsAdmin(_authContext, _userManager, Request);
 
         public OppoRemoteService(IJsonSerializer json, ILogManager logManager, IHttpResultFactory resultFactory,
             ISessionManager sessionManager, ILibraryManager libraryManager, IItemRepository itemRepository,
-            IMediaEncoder mediaEncoder, IApplicationPaths paths)
+            IMediaEncoder mediaEncoder, IApplicationPaths paths,
+            IAuthorizationContext authContext, IUserManager userManager)
         {
+            _authContext = authContext;
+            _userManager = userManager;
             _mediaEncoder = mediaEncoder;
             _paths = paths;
             _itemRepository = itemRepository;
@@ -428,7 +441,7 @@ namespace Emby.Oppo
         public async Task<object> Get(RemoteState request)
         {
             int pictureMode = PictureSettings.CurrentMode;
-            var result = new RemoteStateResult { CanRestart = Plugin.Instance.Configuration.SshRestart, PictureMode = pictureMode >= 0 ? pictureMode : (int?)null };
+            var result = new RemoteStateResult { IsAdmin = IsAdmin, CanRestart = Plugin.Instance.Configuration.SshRestart, PictureMode = pictureMode >= 0 ? pictureMode : (int?)null };
             // Not set up yet: the remote says where to set the player's address (it used to stay on
             // "Connecting…" with "Emby is not responding", the request failing; forum report, 2026-11-20).
             if (string.IsNullOrWhiteSpace(Plugin.Instance.Configuration.OppoAddress))
@@ -781,6 +794,7 @@ namespace Emby.Oppo
 
         public async Task<object> Post(RemoteRestart request)
         {
+            if (!IsAdmin) return new RemoteActionResult { Ok = false, Message = AdminAccess.Refusal(Fr) };
             var (ok, message) = await PlayerRestart.Start(Oppo, Plugin.Instance.Configuration.OppoAddress.Trim(), _logger, Fr).ConfigureAwait(false);
             return new RemoteActionResult { Ok = ok, Message = message };
         }
@@ -1058,23 +1072,27 @@ namespace Emby.Oppo
             }
         }
 
-        private static PictureAutoResult AutoSettings()
+        private PictureAutoResult AutoSettings()
         {
             var c = Plugin.Instance.Configuration;
-            return new PictureAutoResult { Enabled = c.AutoPicture, Dv = c.AutoPictureDv, Hdr = c.AutoPictureHdr, Sdr = c.AutoPictureSdr };
+            return new PictureAutoResult { IsAdmin = IsAdmin, Enabled = c.AutoPicture, Dv = c.AutoPictureDv, Hdr = c.AutoPictureHdr, Sdr = c.AutoPictureSdr };
         }
 
         public object Get(RemotePictureAuto request) => AutoSettings();
 
         public object Post(RemotePictureAutoSet request)
         {
+            if (!IsAdmin) { var refused = AutoSettings(); refused.Message = AdminAccess.Refusal(Fr); return refused; }
             int Mode(int v) => v >= -1 && v < PictureSettings.Profiles ? v : -1;
             var c = Plugin.Instance.Configuration;
-            c.AutoPicture = request.Enabled;
-            c.AutoPictureDv = Mode(request.Dv);
-            c.AutoPictureHdr = Mode(request.Hdr);
-            c.AutoPictureSdr = Mode(request.Sdr);
-            Plugin.Instance.SaveConfiguration();
+            lock (AdminAccess.ConfigLock)
+            {
+                c.AutoPicture = request.Enabled;
+                c.AutoPictureDv = Mode(request.Dv);
+                c.AutoPictureHdr = Mode(request.Hdr);
+                c.AutoPictureSdr = Mode(request.Sdr);
+                Plugin.Instance.SaveConfiguration();
+            }
             _logger.Info("OPPO: automatic picture mode {0} (Dolby Vision {1}, HDR {2}, other {3})",
                 c.AutoPicture ? "on" : "off", c.AutoPictureDv + 1, c.AutoPictureHdr + 1, c.AutoPictureSdr + 1);
             return AutoSettings();

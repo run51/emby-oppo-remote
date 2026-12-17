@@ -277,10 +277,13 @@ namespace Emby.Oppo
                     string key = await tv.Connect(host == config.TvAddress ? config.TvClientKey : null, TimeSpan.FromSeconds(60), cts.Token).ConfigureAwait(false);
                     string mac = await tv.MacAddress(cts.Token).ConfigureAwait(false);
                     var inputs = await tv.Inputs(cts.Token).ConfigureAwait(false);
-                    config.TvAddress = host;
-                    config.TvClientKey = key ?? "";
-                    if (mac != null) config.TvMacAddress = mac;
-                    Plugin.Instance.SaveConfiguration();
+                    lock (AdminAccess.ConfigLock)
+                    {
+                        config.TvAddress = host;
+                        config.TvClientKey = key ?? "";
+                        if (mac != null) config.TvMacAddress = mac;
+                        Plugin.Instance.SaveConfiguration();
+                    }
                     _logger.Info("OPPO: LG TV paired ({0}), {1} input(s)", host, inputs.Count);
                     return new TvResult
                     {

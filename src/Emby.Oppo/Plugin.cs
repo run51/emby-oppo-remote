@@ -201,6 +201,12 @@ namespace Emby.Oppo
             // Legacy settings are migrated when the service starts (OppoEntryPoint.Run).
         }
 
+        /// <summary>Settings page save, serialised with the remote's own saves (<see cref="AdminAccess.ConfigLock"/>).</summary>
+        public override void UpdateConfiguration(BasePluginConfiguration configuration)
+        {
+            lock (AdminAccess.ConfigLock) base.UpdateConfiguration(configuration);
+        }
+
         public override string Name => "OPPO";
 
         public override string Description =>
