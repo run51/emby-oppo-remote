@@ -97,7 +97,9 @@ if [ ${#SCRIPT_FILES[@]} -gt 0 ]; then
 fi
 
 # 4. Pack payload into package.tgz (GNU tar format for Synology DSM compatibility)
-rm -f package.tgz "$SPK_FILE"
+rm -f package.tgz "$SPK_FILE" 
+rm -rf "$PAYLOAD_DIR/ui"
+cp -r ui "$PAYLOAD_DIR"
 tar --format=gnu -czf package.tgz -C "$PAYLOAD_DIR" .
 
 # 5. Pack final .spk archive using staged INFO

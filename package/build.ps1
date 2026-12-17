@@ -33,7 +33,7 @@ if ($PkgVer -match '^(?i)(\d+\.\d+\.\d+)[-._]?beta(\d*)$') {
     $InfoVer = "{0}-{1:D4}" -f $BaseVer, $BetaNum
 } else {
     $IsBeta = "no"
-    $InfoVer = $PkgVer
+    $InfoVer = "$PkgVer-1000"
 }
 
 $SpkFile = "$PkgName-$PkgVer.spk"
@@ -57,6 +57,10 @@ $Dlls | ForEach-Object { Write-Host "  - $(Join-Path $PayloadDir $_.Name)" }
 
 # 3. Pack package.tgz and .spk in memory (GNU tar format, LF line endings, 0755 scripts)
 Remove-Item -Force -ErrorAction SilentlyContinue "package.tgz", $SpkFile
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue  (Join-Path $PayloadDir "ui")
+if (Test-Path "ui") {
+    Copy-Item -Path "ui" -Destination $PayloadDir -Recurse -Force
+}
 
 $PyScript = @"
 import io, os, re, tarfile
@@ -65,10 +69,18 @@ info_ver = "$InfoVer"
 is_beta = "$IsBeta"
 
 with tarfile.open("package.tgz", "w:gz", format=tarfile.GNU_FORMAT) as tgz:
-    for fn in sorted(os.listdir("$PayloadDir")):
-        full = os.path.join("$PayloadDir", fn)
-        if os.path.isfile(full):
-            ti = tgz.gettarinfo(full, arcname=fn)
+    for root, dirs, files in os.walk("$PayloadDir"):
+        dirs.sort()
+        for d in dirs:
+            full = os.path.join(root, d)
+            arc = os.path.relpath(full, "$PayloadDir").replace("\\", "/")
+            ti = tgz.gettarinfo(full, arcname=arc)
+            ti.mode = 0o755
+            tgz.addfile(ti)
+        for fn in sorted(files):
+            full = os.path.join(root, fn)
+            arc = os.path.relpath(full, "$PayloadDir").replace("\\", "/")
+            ti = tgz.gettarinfo(full, arcname=arc)
             ti.mode = 0o644
             with open(full, "rb") as f:
                 tgz.addfile(ti, f)

@@ -1,0 +1,13 @@
+{
+  ".url": {
+    "SYNO.SDS.EmbyOppo.Instance": {
+      "type": "url",
+      "allUsers": true,
+      "title": "Emby Oppo Plugin",
+      "desc": "Open Oppo Plugin settings in Emby",
+      "protocol": "http",
+      "port": "8096",
+      "url": "/emby/Oppo/Remote"
+    }
+  }
+}
