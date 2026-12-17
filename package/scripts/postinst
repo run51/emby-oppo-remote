@@ -25,13 +25,18 @@ if [ -z "$PACKAGES" ]; then
 fi
 
 # Load saved settings first (used during upgrades when wizard vars are empty)
+# (the file is parsed, never sourced: only API_KEY and PORT are read, and only if they look right)
 if [ -f "$CFG_FILE" ]; then
-    . "$CFG_FILE"
+    SAVED_KEY=$(sed -n 's/^API_KEY=//p' "$CFG_FILE" | sed -n '1p' | tr -d '\r')
+    SAVED_PORT=$(sed -n 's/^PORT=//p' "$CFG_FILE" | sed -n '1p' | tr -d '\r')
+    case "$SAVED_KEY" in ""|*[!0-9a-fA-F]*) ;; *) API_KEY="$SAVED_KEY" ;; esac
+    case "$SAVED_PORT" in ""|*[!0-9]*) ;; *) PORT="$SAVED_PORT" ;; esac
 fi
 
 # Override with new wizard values if provided during fresh install
-[ -n "$wizard_emby_api_key" ] && API_KEY="$wizard_emby_api_key"
-[ -n "$wizard_emby_port" ] && PORT="$wizard_emby_port"
+# (wizard values are checked too: an API key is hexadecimal, a port is digits; anything else is ignored)
+case "$wizard_emby_api_key" in ""|*[!0-9a-fA-F]*) ;; *) API_KEY="$wizard_emby_api_key" ;; esac
+case "$wizard_emby_port" in ""|*[!0-9]*) ;; *) PORT="$wizard_emby_port" ;; esac
 PORT="${PORT:-8096}"
 
 if [ "$SYNOPKG_PKG_STATUS" = "UPGRADE" ]; then
