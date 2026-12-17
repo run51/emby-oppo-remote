@@ -50,6 +50,7 @@ namespace Emby.Oppo.Oppo
         private static IApplicationPaths _paths;
         private static IJsonSerializer _json;
         private static ILogger _logger;
+        internal static void Debug(string format, params object[] args) => _logger?.Debug(format, args);
         private static readonly SemaphoreSlim Lock = new SemaphoreSlim(1, 1);
         private static readonly object StateLock = new object();
         private static DateTime _failedAt = DateTime.MinValue;
@@ -580,7 +581,7 @@ namespace Emby.Oppo.Oppo
                     }
                 }
                 catch (SocketException ex) when (ex.SocketErrorCode == SocketError.ConnectionRefused) { return true; }
-                catch (Exception) { }
+                catch (Exception ex) { _logger?.Debug("OPPO: player patch check: {0}", ex.Message); }
             }
             return false;
         }
