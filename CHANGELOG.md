@@ -19,8 +19,8 @@ Pre-release. A reliability release on top of 0.29.0-beta4 (everything in it is i
   links, and the thumbnail cache is kept under 300 MB (oldest pictures deleted first).
 - **Two quick play requests** for different films no longer start two playbacks at once.
 - **Player patch update routes** answer only the players configured in the plugin.
-- **Synology install check:** the package validates the API key (hexadecimal) and the port (digits) before using them,
-  and reads its saved settings file instead of running it.
+- **Synology install check:** the install, upgrade and uninstall steps validate the API key (hexadecimal) and the port (digits) before using them (spaces around them are ignored, a rejected value is reported in the install log),
+  and read their saved settings file instead of running it.
 - Emby.Oppo 0.29.0-beta5, Emby.IsoBluray 0.5.2 (unchanged). Android apps unchanged. Player patch 1.7.0 (unchanged).
 
 Technical:
