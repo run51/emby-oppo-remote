@@ -130,7 +130,7 @@ namespace Emby.Oppo
                 using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
                 {
                     http.DefaultRequestHeaders.UserAgent.ParseAdd("Emby.Oppo-updater");
-                    if (sumsAsset != null) sums = ParseSums(await http.GetStringAsync(sumsAsset.browser_download_url).ConfigureAwait(false));
+                    if (sumsAsset != null) sums = ReleaseSums.Parse(await http.GetStringAsync(sumsAsset.browser_download_url).ConfigureAwait(false));
 
                     // Download and check everything first, then replace: never leave one plugin updated and not the other.
                     foreach (var name in Assets)
@@ -207,21 +207,6 @@ namespace Emby.Oppo
                 return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
         }
 
-        /// <summary>Reads a <c>sha256sum</c> file ("hash  name" or "hash *name" per line) into name → hash.</summary>
-        internal static Dictionary<string, string> ParseSums(string text)
-        {
-            var result = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var raw in (text ?? "").Split('\n'))
-            {
-                var line = raw.Trim();
-                int space = line.IndexOf(' ');
-                if (space != 64) continue;
-                string name = line.Substring(space + 1).TrimStart(' ', '*');
-                if (name.Length > 0) result[Path.GetFileName(name)] = line.Substring(0, 64).ToLowerInvariant();
-            }
-            return result;
-        }
-
         private static UpdateInfo Installed()
         {
             var iso = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == "Emby.IsoBluray");
@@ -289,6 +274,25 @@ namespace Emby.Oppo
         }
 
         internal static SemVersion ParseVersion(string text) => SemVersion.Parse(text);
+    }
+
+    /// <summary>Reads the release's SHA256SUMS (the format of <c>sha256sum</c>).</summary>
+    internal static class ReleaseSums
+    {
+        /// <summary>"hash  name" or "hash *name" per line into name → hash (lower case).</summary>
+        internal static Dictionary<string, string> Parse(string text)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var raw in (text ?? "").Split('\n'))
+            {
+                var line = raw.Trim();
+                int space = line.IndexOf(' ');
+                if (space != 64) continue;
+                string name = line.Substring(space + 1).TrimStart(' ', '*');
+                if (name.Length > 0) result[Path.GetFileName(name)] = line.Substring(0, 64).ToLowerInvariant();
+            }
+            return result;
+        }
     }
 
     /// <summary>

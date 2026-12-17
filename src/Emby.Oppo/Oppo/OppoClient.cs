@@ -719,6 +719,23 @@ namespace Emby.Oppo.Oppo
         private const byte TelnetIac = 0xFF;
         private bool _telnet;   // the last IP-control answer was a Telnet greeting (IP Control off on the player)
 
+        /// <summary>
+        /// The "@CODE …" reply in what the player sent (other lines are unsolicited messages): long form "@QPL OK PLAY",
+        /// or the short form of the non-verbose modes ("@OK PLAY", "@ER …"), returned in the long form. Null if not there (yet).
+        /// </summary>
+        internal static string ExtractReply(string received, string code)
+        {
+            string expected = "@" + code;
+            return (received ?? "").Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(l => l.Trim())
+                .Select(l => l.StartsWith("@OK", StringComparison.OrdinalIgnoreCase) || l.StartsWith("@ER", StringComparison.OrdinalIgnoreCase)
+                    ? expected + " " + l.Substring(1) : l)
+                .FirstOrDefault(l => l.StartsWith(expected, StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>First byte of an answer: Telnet's IAC means port 23 is a Telnet server (the jailbreak's), not IP control.</summary>
+        internal static bool LooksTelnet(byte first) => first == TelnetIac;
+
         public async Task<string> Command(string code, CancellationToken ct, string argument = null)
         {
             _telnet = false;
@@ -748,17 +765,13 @@ namespace Emby.Oppo.Oppo
                             var read = stream.ReadAsync(buffer, 0, buffer.Length, ct);
                             var left = deadline - DateTime.UtcNow;
                             if (left <= TimeSpan.Zero || await Task.WhenAny(read, Task.Delay(left, ct)).ConfigureAwait(false) != read || read.Result == 0) break;
-                            if (received.Length == 0) _telnet = buffer[0] == TelnetIac;
+                            if (received.Length == 0) _telnet = LooksTelnet(buffer[0]);
                             received.Append(Encoding.ASCII.GetString(buffer, 0, read.Result));
                             CaptureEvents(received.ToString());
                             // Verbose modes 2/3 answer "@QPL OK PLAY"; modes 0/1 answer "@OK PLAY". Another
                             // IP-control client (e.g. the Unfolded Circle Oppo driver) may switch the player's
                             // mode, so accept both and return the long form, which every caller parses.
-                            var line = received.ToString().Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
-                                .Select(l => l.Trim())
-                                .Select(l => l.StartsWith("@OK", StringComparison.OrdinalIgnoreCase) || l.StartsWith("@ER", StringComparison.OrdinalIgnoreCase)
-                                    ? expected + " " + l.Substring(1) : l)
-                                .FirstOrDefault(l => l.StartsWith(expected, StringComparison.OrdinalIgnoreCase));
+                            var line = ExtractReply(received.ToString(), code);
                             if (line != null)
                             {
                                 _logger.Debug("OPPO #{0} → {1}", code, line);

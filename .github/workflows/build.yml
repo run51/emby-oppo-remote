@@ -12,6 +12,8 @@ jobs:
           dotnet-version: 8.0.x
       - run: dotnet build src/Emby.IsoBluray -c Release
       - run: dotnet build src/Emby.Oppo -c Release
+      - name: Offline tests (TV page bench, parsers)
+        run: dotnet run --project tests/Emby.Oppo.TvTests -c Release
       - uses: actions/upload-artifact@v4
         with:
           name: plugins

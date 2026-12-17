@@ -38,6 +38,9 @@ jobs:
           cp src/Emby.Oppo/Remote/oppo.apk dist/OPPO.apk
           cp src/Emby.Oppo/Remote/oppo-home.apk dist/OPPO-Home.apk
 
+      - name: Offline tests (a failing test stops the release)
+        run: dotnet run --project tests/Emby.Oppo.TvTests -c Release
+
       - name: Build the Synology package
         run: |
           cd package

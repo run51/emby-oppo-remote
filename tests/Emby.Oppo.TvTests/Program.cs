@@ -307,6 +307,7 @@ namespace Emby.Oppo.TvTests
             Multi(multi, dump != null ? Path.Combine(dump, "versions") : null);
             EveryFilmPage(multi);
             PatchChecks.Run(Make(sets.Last().Catalog).Item1);
+            ReliabilityChecks.Run();
             Stress(); RowDiscipline(); Speed();
             if (dump != null) FinishDump(dump);
             Console.WriteLine("scenes checked: " + PlayerSim.Scenes + "; max per scene: " + PlayerSim.MaxImg + " img (24), " + PlayerSim.MaxBox + " box (16), " + PlayerSim.MaxTxt

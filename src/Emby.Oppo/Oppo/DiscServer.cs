@@ -311,26 +311,10 @@ namespace Emby.Oppo.Oppo
                         await WriteHead(stream, 200, "OK", new[] { "Content-Type: " + contentType }).ConfigureAwait(false);
                         return;
                     }
-                    long start = 0, end = size - 1;
-                    bool partial = false;
-                    if (!string.IsNullOrEmpty(range) && range.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase))
+                    if (!TryParseRange(range, size, out long start, out long end, out bool partial))
                     {
-                        var r = range.Substring(6).Split(',')[0].Trim().Split('-');
-                        if (r[0].Length > 0)
-                        {
-                            start = long.Parse(r[0], CultureInfo.InvariantCulture);
-                            if (r.Length > 1 && r[1].Length > 0) end = Math.Min(end, long.Parse(r[1], CultureInfo.InvariantCulture));
-                        }
-                        else if (r.Length > 1 && r[1].Length > 0)
-                        {
-                            start = Math.Max(0, size - long.Parse(r[1], CultureInfo.InvariantCulture));   // last N bytes
-                        }
-                        if (start > end || start >= size)
-                        {
-                            await WriteHead(stream, 416, "Requested Range Not Satisfiable", new[] { "Content-Range: bytes */" + size.ToString(CultureInfo.InvariantCulture) }).ConfigureAwait(false);
-                            return;
-                        }
-                        partial = true;
+                        await WriteHead(stream, 416, "Requested Range Not Satisfiable", new[] { "Content-Range: bytes */" + size.ToString(CultureInfo.InvariantCulture) }).ConfigureAwait(false);
+                        return;
                     }
 
                     long length = end - start + 1;
@@ -351,8 +335,35 @@ namespace Emby.Oppo.Oppo
             }
         }
 
+        /// <summary>
+        /// Range header ("bytes=a-b", "bytes=a-", "bytes=-n") against a file of <paramref name="size"/> bytes. False: not
+        /// satisfiable (416). No header (or another unit): the whole file, <paramref name="partial"/> false.
+        /// </summary>
+        internal static bool TryParseRange(string range, long size, out long start, out long end, out bool partial)
+        {
+            start = 0; end = size - 1; partial = false;
+            if (string.IsNullOrEmpty(range) || !range.StartsWith("bytes=", StringComparison.OrdinalIgnoreCase)) return true;
+            var r = range.Substring(6).Split(',')[0].Trim().Split('-');
+            long first = 0, last = 0;
+            bool hasFirst = r.Length > 0 && r[0].Length > 0, hasLast = r.Length > 1 && r[1].Length > 0;
+            // A malformed range is ignored (the whole file), as RFC 9110 says.
+            if (r.Length != 2 || (!hasFirst && !hasLast)
+                || (hasFirst && !long.TryParse(r[0], NumberStyles.None, CultureInfo.InvariantCulture, out first))
+                || (hasLast && !long.TryParse(r[1], NumberStyles.None, CultureInfo.InvariantCulture, out last)))
+                return true;
+            if (hasFirst)
+            {
+                start = first;
+                if (hasLast) end = Math.Min(end, last);
+            }
+            else start = Math.Max(0, size - last);   // last N bytes
+            if (start > end || start >= size) return false;
+            partial = true;
+            return true;
+        }
+
         /// <summary>Local path for /disc/{token}/a/b, kept inside the registered folder (null otherwise).</summary>
-        private static string LocalPath(string root, string[] segments)
+        internal static string LocalPath(string root, string[] segments)
         {
             var rest = new List<string>();
             for (int i = 2; i < segments.Length; i++)
