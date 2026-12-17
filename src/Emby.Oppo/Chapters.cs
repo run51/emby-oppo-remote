@@ -21,6 +21,68 @@ namespace Emby.Oppo
         public int Index { get; set; }
         public string Name { get; set; }
         public double Seconds { get; set; }
+        /// <summary>Short-lived token for this chapter's thumbnail (<c>&amp;Token=</c> of the ChapterImage URL); set by the authenticated Chapters call.</summary>
+        public string Token { get; set; }
+    }
+
+    /// <summary>
+    /// Thumbnail tokens: an &lt;img&gt; tag cannot send Emby's token, so the authenticated Chapters call hands out
+    /// <c>expiry.HMAC(itemId|index|expiry)</c> and the (unauthenticated) image route checks it.
+    /// </summary>
+    internal static class ThumbToken
+    {
+                private static byte[] _secret;
+        private static readonly object Lock = new object();
+
+        /// <summary>Secret generated once and kept in <paramref name="folder"/> (in memory only if that fails).</summary>
+        internal static void Init(string folder)
+        {
+            lock (Lock)
+            {
+                if (_secret != null) return;
+                string file = null;
+                try
+                {
+                    file = Path.Combine(folder, "oppo-thumbnail.key");
+                    if (File.Exists(file)) { var saved = File.ReadAllBytes(file); if (saved.Length >= 32) { _secret = saved; return; } }
+                }
+                catch (Exception) { /* regenerated below */ }
+                var fresh = new byte[32];
+                using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create()) rng.GetBytes(fresh);
+                _secret = fresh;
+                try { if (file != null) File.WriteAllBytes(file, fresh); } catch (Exception) { /* valid until the next restart */ }
+            }
+        }
+
+        internal static void SetSecret(byte[] secret) { lock (Lock) _secret = secret; }
+
+        private static string Mac(string id, int index, long expiry)
+        {
+            byte[] key; lock (Lock) key = _secret ?? new byte[0];
+            using (var h = new System.Security.Cryptography.HMACSHA256(key))
+                return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.UTF8.GetBytes(id + "|" + index.ToString(CultureInfo.InvariantCulture) + "|" + expiry.ToString(CultureInfo.InvariantCulture)))).Replace("-", "").ToLowerInvariant();
+        }
+
+        internal static string Make(string id, int index, DateTime now)
+        {
+            // Rounded to 6 h windows so the URL (and the browser's cached picture) stays the same within a window; valid 12 to 18 h.
+            long window = (long)TimeSpan.FromHours(6).TotalSeconds;
+            long expiry = (new DateTimeOffset(now).ToUnixTimeSeconds() / window + 3) * window;
+            return expiry.ToString(CultureInfo.InvariantCulture) + "." + Mac(id ?? "", index, expiry);
+        }
+
+        internal static bool Check(string token, string id, int index, DateTime now)
+        {
+            if (string.IsNullOrEmpty(token)) return false;
+            int dot = token.IndexOf('.');
+            if (dot <= 0 || !long.TryParse(token.Substring(0, dot), NumberStyles.Integer, CultureInfo.InvariantCulture, out long expiry)) return false;
+            if (expiry < new DateTimeOffset(now).ToUnixTimeSeconds()) return false;
+            string expected = Mac(id ?? "", index, expiry), given = token.Substring(dot + 1);
+            if (expected.Length != given.Length) return false;
+            int diff = 0;
+            for (int i = 0; i < expected.Length; i++) diff |= expected[i] ^ given[i];
+            return diff == 0;
+        }
     }
 
     /// <summary>
@@ -107,11 +169,29 @@ namespace Emby.Oppo
                 if (File.Exists(file) && new FileInfo(file).Length > 0) return file;
                 foreach (bool tonemap in hdr ? new[] { true, false } : new[] { false })
                 {
-                    if (await Extract(item.Path, at, file, tonemap, ct).ConfigureAwait(false)) return file;
+                    if (await Extract(item.Path, at, file, tonemap, ct).ConfigureAwait(false)) { TrimCache(_cacheDir, CacheLimit); return file; }
                 }
                 return null;
             }
             finally { Gate.Release(); }
+        }
+
+        /// <summary>Size cap of the thumbnail cache folder: the oldest files are deleted beyond it.</summary>
+        internal const long CacheLimit = 300L * 1024 * 1024;
+
+        internal static void TrimCache(string dir, long limit)
+        {
+            try
+            {
+                var files = new DirectoryInfo(dir).GetFiles().OrderBy(f => f.LastWriteTimeUtc).ToList();
+                long total = files.Sum(f => f.Length);
+                foreach (var f in files)
+                {
+                    if (total <= limit) break;
+                    try { total -= f.Length; f.Delete(); } catch (Exception) { /* in use: next time */ }
+                }
+            }
+            catch (Exception) { /* cache only */ }
         }
 
         private const string Scale = "scale=480:-2";

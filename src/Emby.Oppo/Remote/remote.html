@@ -3603,7 +3603,7 @@
         list.forEach(function (c) {
           var b = el('button', { 'class': 'chap', type: 'button', 'data-index': String(c.Index), 'aria-label': t('go_chapter', c.Index + 1) }, [
             el('span', { 'class': 'thumb' }, [
-              el('img', { src: API + '/ChapterImage?Id=' + encodeURIComponent(item.Id) + '&Index=' + c.Index, loading: 'lazy', alt: '' }),
+              el('img', { src: API + '/ChapterImage?Id=' + encodeURIComponent(item.Id) + '&Index=' + c.Index + '&Token=' + encodeURIComponent(c.Token || ''), loading: 'lazy', alt: '' }),
               el('span', { 'class': 'cbar' }, [el('span')])
             ]),
             el('span', { 'class': 'ct', text: (c.Index + 1) + ' · ' + fmt(c.Seconds) })
@@ -3661,7 +3661,7 @@
     var hero = $('chap-hero');
     var c = current >= 0 ? chapterList[current] : null;
     if (!c || !chapterItem) { hero.hidden = true; return; }
-    var src = API + '/ChapterImage?Id=' + encodeURIComponent(chapterItem) + '&Index=' + c.Index;
+    var src = API + '/ChapterImage?Id=' + encodeURIComponent(chapterItem) + '&Index=' + c.Index + '&Token=' + encodeURIComponent(c.Token || '');
     if ($('ch-img').getAttribute('src') !== src) $('ch-img').src = src;
     $('ch-n').textContent = t('chapter_of', c.Index + 1, chapterList.length);
     $('ch-name').textContent = c.Name && !/^(chap|kapitel|cap[ií]tulo|\d+$)/i.test(c.Name.trim()) ? c.Name : '';

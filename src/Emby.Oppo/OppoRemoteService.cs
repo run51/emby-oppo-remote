@@ -157,6 +157,7 @@ namespace Emby.Oppo
         public string Id { get; set; }
         public string MediaSourceId { get; set; }
         public int Index { get; set; }
+        public string Token { get; set; }
     }
 
     [Route("/Oppo/Remote/Sleep", "POST", Summary = "Sleep timer: minutes (0 = cancel, -1 = at the end of the movie)")]
@@ -686,7 +687,12 @@ namespace Emby.Oppo
         public object Get(RemoteChapters request)
         {
             var item = Resolve(request.Id, request.MediaSourceId);
-            return item == null ? Array.Empty<ChapterEntry>() : ChapterSource.List(item, Fr).ToArray();
+            if (item == null) return Array.Empty<ChapterEntry>();
+            ThumbToken.Init(_paths.CachePath);
+            var list = ChapterSource.List(item, Fr);
+            var now = DateTime.UtcNow;
+            foreach (var c in list) c.Token = ThumbToken.Make(request.Id, c.Index, now);
+            return list.ToArray();
         }
 
         // ---------------------------------------------------------------- Input (measured on a UDP-205, 2026-11-23:
@@ -811,6 +817,9 @@ namespace Emby.Oppo
 
         public async Task<object> Get(RemoteChapterImage request)
         {
+            ThumbToken.Init(_paths.CachePath);
+            if (!ThumbToken.Check(request.Token, request.Id, request.Index, DateTime.UtcNow))
+                throw new UnauthorizedAccessException("Thumbnail link expired: reload the remote");
             var item = Resolve(request.Id, request.MediaSourceId);
             if (item == null) throw new FileNotFoundException("Unknown movie");
             string file;
