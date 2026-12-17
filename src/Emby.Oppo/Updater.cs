@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Reflection;
+using System.Threading;
 using System.Threading.Tasks;
 using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller.Net;
@@ -49,6 +51,7 @@ namespace Emby.Oppo
         private static readonly string[] Assets = { "Emby.Oppo.dll", "Emby.IsoBluray.dll" };
         private sealed class Cached { public DateTime At; public bool Beta; public GithubRelease Release; }
         private static volatile Cached _cache;
+        private static int _updating;
 
         private readonly IJsonSerializer _json;
         private readonly ILogger _logger;
@@ -109,50 +112,114 @@ namespace Emby.Oppo
             var latest = ParseVersion(release.tag_name)?.Core;
             string pluginsDir = _paths.PluginsPath;
             string backupDir = Path.Combine(_paths.CachePath, "oppo-update", info.Current);
-            Directory.CreateDirectory(backupDir);
 
-            // Download and check everything first, then replace: never leave one plugin updated and not the other.
+            // One update at a time: a second click (or another administrator) must not interleave file copies.
+            if (Interlocked.CompareExchange(ref _updating, 1, 0) != 0)
+            {
+                info.Message = L10n.T(Fr, "An update is already in progress.", "Une mise à jour est déjà en cours.");
+                return info;
+            }
             var downloaded = new List<(string Temp, string Target)>();
+            var replaced = new List<(string Target, string Backup, bool Existed)>();
             try
             {
-                foreach (var name in Assets)
+                Directory.CreateDirectory(backupDir);
+                // SHA256SUMS (published since 0.29.0-beta5); older releases have none and are accepted as before.
+                Dictionary<string, string> sums = null;
+                var sumsAsset = release.assets?.FirstOrDefault(a => string.Equals(a.name, "SHA256SUMS", StringComparison.Ordinal));
+                using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) })
                 {
-                    var asset = release.assets?.FirstOrDefault(a => string.Equals(a.name, name, StringComparison.OrdinalIgnoreCase))
-                        ?? throw new InvalidDataException(name + L10n.T(Fr, " is missing from the release", " absent de la version"));
-                    string temp = Path.Combine(backupDir, name + ".download");
-                    using (var client = new WebClient())
+                    http.DefaultRequestHeaders.UserAgent.ParseAdd("Emby.Oppo-updater");
+                    if (sumsAsset != null) sums = ParseSums(await http.GetStringAsync(sumsAsset.browser_download_url).ConfigureAwait(false));
+
+                    // Download and check everything first, then replace: never leave one plugin updated and not the other.
+                    foreach (var name in Assets)
                     {
-                        client.Headers[HttpRequestHeader.UserAgent] = "Emby.Oppo-updater";
-                        await client.DownloadFileTaskAsync(asset.browser_download_url, temp).ConfigureAwait(false);
+                        var asset = release.assets?.FirstOrDefault(a => string.Equals(a.name, name, StringComparison.OrdinalIgnoreCase))
+                            ?? throw new InvalidDataException(name + L10n.T(Fr, " is missing from the release", " absent de la version"));
+                        string temp = Path.Combine(backupDir, name + ".download");
+                        downloaded.Add((temp, Path.Combine(pluginsDir, name)));
+                        using (var response = await http.GetAsync(asset.browser_download_url, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+                        {
+                            response.EnsureSuccessStatusCode();
+                            using (var input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                            using (var output = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+                                await input.CopyToAsync(output).ConfigureAwait(false);
+                        }
+                        if (new FileInfo(temp).Length == 0) throw new InvalidDataException(name + L10n.T(Fr, ": empty download", " : téléchargement vide"));
+                        if (sums != null)
+                        {
+                            if (!sums.TryGetValue(name, out var expected)) _logger.Info("OPPO: {0} is not listed in SHA256SUMS, not checked", name);
+                            else if (!string.Equals(Sha256Of(temp), expected, StringComparison.OrdinalIgnoreCase))
+                                throw new InvalidDataException(name + L10n.T(Fr, ": SHA-256 does not match the release's SHA256SUMS", " : SHA-256 différent de celui de SHA256SUMS"));
+                        }
+                        var assembly = AssemblyName.GetAssemblyName(temp);
+                        if (!string.Equals(assembly.Name, Path.GetFileNameWithoutExtension(name), StringComparison.Ordinal))
+                            throw new InvalidDataException(name + L10n.T(Fr, ": unexpected assembly ", " : assemblage inattendu ") + assembly.Name);
+                        if (name == "Emby.Oppo.dll" && latest != null && assembly.Version.ToString(3) != latest.ToString(3))
+                            throw new InvalidDataException(name + L10n.T(Fr, ": version ", " : version ") + assembly.Version.ToString(3) + " ≠ " + latest.ToString(3));
                     }
-                    var assembly = AssemblyName.GetAssemblyName(temp);
-                    if (!string.Equals(assembly.Name, Path.GetFileNameWithoutExtension(name), StringComparison.Ordinal))
-                        throw new InvalidDataException(name + L10n.T(Fr, ": unexpected assembly ", " : assemblage inattendu ") + assembly.Name);
-                    if (name == "Emby.Oppo.dll" && latest != null && assembly.Version.ToString(3) != latest.ToString(3))
-                        throw new InvalidDataException(name + L10n.T(Fr, ": version ", " : version ") + assembly.Version.ToString(3) + " ≠ " + latest.ToString(3));
-                    downloaded.Add((temp, Path.Combine(pluginsDir, name)));
                 }
-                foreach (var (temp, target) in downloaded)
+                try
                 {
-                    if (File.Exists(target)) File.Copy(target, Path.Combine(backupDir, Path.GetFileName(target)), true);
-                    File.Copy(temp, target, true);
-                    File.Delete(temp);
+                    foreach (var (temp, target) in downloaded)
+                    {
+                        string backup = Path.Combine(backupDir, Path.GetFileName(target));
+                        bool existed = File.Exists(target);
+                        if (existed) File.Copy(target, backup, true);
+                        replaced.Add((target, backup, existed));
+                        File.Copy(temp, target, true);
+                    }
                 }
+                catch (Exception)
+                {
+                    // The second file could not be written: put back the first one(s) from the backup.
+                    foreach (var (target, backup, existed) in replaced)
+                    {
+                        try { if (existed) File.Copy(backup, target, true); else File.Delete(target); }
+                        catch (Exception ex) { _logger.ErrorException("OPPO: could not restore " + target, ex); }
+                    }
+                    throw;
+                }
+                foreach (var (temp, _) in downloaded) { try { File.Delete(temp); } catch (Exception) { } }
             }
             catch (Exception ex)
             {
                 _logger.ErrorException("OPPO: update to " + release.tag_name + " failed", ex);
-                foreach (var (temp, _) in downloaded) { try { File.Delete(temp); } catch { } }
+                foreach (var (temp, _) in downloaded) { try { File.Delete(temp); } catch (Exception) { } }
                 info.Message = L10n.T(Fr, "Update failed: ", "Échec de la mise à jour : ") + ex.Message
                     + (ex is UnauthorizedAccessException || ex is IOException
                         ? L10n.T(Fr, " (the plugins folder cannot be written: copy the files by hand)", " (dossier des plugins non modifiable : copiez les fichiers à la main)") : "");
                 return info;
             }
+            finally { Interlocked.Exchange(ref _updating, 0); }
             _logger.Info("OPPO: plugins updated from {0} to {1} (previous files in {2}); restart Emby", info.Current, release.tag_name, backupDir);
             info.Installed = true;
             info.Message = L10n.T(Fr, "Version " + release.tag_name.TrimStart('v') + " installed. Restart Emby to use it.",
                 "Version " + release.tag_name.TrimStart('v') + " installée. Redémarrez Emby pour l'utiliser.");
             return info;
+        }
+
+        private static string Sha256Of(string file)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            using (var stream = File.OpenRead(file))
+                return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+        }
+
+        /// <summary>Reads a <c>sha256sum</c> file ("hash  name" or "hash *name" per line) into name → hash.</summary>
+        internal static Dictionary<string, string> ParseSums(string text)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var raw in (text ?? "").Split('\n'))
+            {
+                var line = raw.Trim();
+                int space = line.IndexOf(' ');
+                if (space != 64) continue;
+                string name = line.Substring(space + 1).TrimStart(' ', '*');
+                if (name.Length > 0) result[Path.GetFileName(name)] = line.Substring(0, 64).ToLowerInvariant();
+            }
+            return result;
         }
 
         private static UpdateInfo Installed()

@@ -44,6 +44,12 @@ jobs:
           bash build.sh -v "${GITHUB_REF#refs/tags/v}"
           cp EmbyOppoIntegration-*.spk ../dist/
 
+      - name: Checksums (SHA256SUMS, checked by the plugin's updater)
+        run: |
+          cd dist
+          sha256sum Emby.Oppo.dll Emby.IsoBluray.dll OPPO.apk OPPO-Home.apk EmbyOppoIntegration-*.spk > SHA256SUMS
+          cat SHA256SUMS
+
       - name: Extract changelog
         run: |
           VERSION="${GITHUB_REF#refs/tags/v}"
@@ -57,7 +63,7 @@ jobs:
           bodyFile: notes.md
           # a tag with a suffix (v0.25.0-beta5) is a pre-release: not "latest", so the plugin's Update does not offer it
           prerelease: ${{ contains(github.ref_name, '-') }}
-          artifacts: "dist/Emby.Oppo.dll,dist/Emby.IsoBluray.dll,dist/OPPO.apk,dist/OPPO-Home.apk,dist/EmbyOppoIntegration-*.spk"
+          artifacts: "dist/Emby.Oppo.dll,dist/Emby.IsoBluray.dll,dist/OPPO.apk,dist/OPPO-Home.apk,dist/EmbyOppoIntegration-*.spk,dist/SHA256SUMS"
 
       # Synology Package Center source (contributed by AceOfSnakes, issue #5): index.json on GitHub Pages describes the
       # latest stable .spk, so a DSM with the source https://run51.github.io/emby-oppo-remote/index.json offers the update.
