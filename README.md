@@ -140,11 +140,11 @@ With the OPPO player patch that has the **Emby** tile on its home screen, the OP
 
 ### Updating
 
-The plugin's settings page (*Dashboard → Plugins → OPPO*) shows the installed versions and the latest release. **Update** downloads both plugins from GitHub, checks them and replaces the installed files (the previous ones are kept in Emby's cache folder); **Restart Emby** then applies them. Administrators only. Versions older than 0.20.0 are updated once by hand, and so are 0.28.0-beta1 to beta3 to reach 0.28.0. **Also offer beta versions** (off by default) adds beta releases to the check; unticked, only stable releases are offered.
+The plugin's settings page (*Dashboard → Plugins → OPPO*) shows the installed versions and the latest release. **Update** downloads both plugins from GitHub, checks them and replaces the installed files (the previous ones are kept in Emby's cache folder); **Restart Emby** then applies them. Administrators only; from 0.29.0-beta5 the files are also checked against the release's `SHA256SUMS`. Versions older than 0.20.0 are updated once by hand, and so are 0.28.0-beta1 to beta3 to reach 0.28.0. **Also offer beta versions** (off by default) adds beta releases to the check; unticked, only stable releases are offered.
 
 ### Jailbreak: restart the player from the remote
 
-On a jailbroken player with the jb_overlay (SSH on port 22), the plugin can restart the OPPO, which is what unplugging it does, without touching the cable: useful when its DLNA renderer gets stuck or its IP control stops answering. It is not quite the same as unplugging it: on a UDP-205 with split outputs, the sound of the next film sometimes went to the TV (HDMI 1) instead of the receiver after such a restart; unplugging the player for 15 seconds fixed it. Tick **Jailbroken player: allow restarting it over SSH** on the settings page, check the root password (`ROOT_PWD` of `/mnt/ubi_boot/jb_overlay/config.ini`, `oppo` by default) with **Test SSH**, and save. The remote then shows **Restart the OPPO** under "More buttons". The player's own `reboot` command does nothing; the plugin runs `sync; reboot -f`, the player comes back after about 25 s, and it is put back in standby if it was in standby.
+On a jailbroken player with the jb_overlay (SSH on port 22), the plugin can restart the OPPO, which is what unplugging it does, without touching the cable: useful when its DLNA renderer gets stuck or its IP control stops answering. It is not quite the same as unplugging it: on a UDP-205 with split outputs, the sound of the next film sometimes went to the TV (HDMI 1) instead of the receiver after such a restart; unplugging the player for 15 seconds fixed it. Tick **Jailbroken player: allow restarting it over SSH** on the settings page, check the root password (`ROOT_PWD` of `/mnt/ubi_boot/jb_overlay/config.ini`, `oppo` by default) with **Test SSH**, and save. The remote then shows **Restart the OPPO** under "More buttons" (Emby administrators only: other users see the button greyed out). The player's own `reboot` command does nothing; the plugin runs `sync; reboot -f`, the player comes back after about 25 s, and it is put back in standby if it was in standby.
 
 ### Jailbreak: what the player decodes
 
@@ -195,7 +195,7 @@ The remote is the same page in a browser and in both Android apps, served by the
 - **Appearance** (Room screen, **Account and display**; applied at once, stored on the device): **Appearance** (Dark, Light, Auto = follows the device, High contrast), **Style** (Cinema: glass over the film; Studio: airy and very rounded; Console: flat and dense) and **Accent** (follows the film, or amber, steel, sage, coral).
 
 - **Browser**
-  - Open `http://<emby-server>:8096/emby/Oppo/Remote` and sign in with your Emby account.
+  - Open `http://<emby-server>:8096/emby/Oppo/Remote` and sign in with your Emby account. Any Emby user can drive the player; **restarting the OPPO** and **saving settings** (the automatic picture mode of the Room page) are for Emby administrators only.
   - In Chrome, the page can be installed as an app (PWA).
   - On Linux, GNOME Web can install it as a web application (menu → Install Site as Web Application).
   - On a slow device, tick **Light mode** in **Account and display** (Room screen): fewer visual effects and smaller images.

@@ -1,5 +1,42 @@
 # Changelog
 
+## v0.29.0-beta5
+
+Pre-release. A reliability release on top of 0.29.0-beta4 (everything in it is included).
+
+- **Who can do what from the web remote.** Restarting the OPPO over SSH and saving settings (the automatic picture
+  mode of the Room page) are now for **Emby administrators only**. Any signed-in user can still drive
+  the player, switch its input and adjust its picture. For other users the remote greys these controls and says why,
+  and the server refuses with the same message.
+- **Fewer queries to the OPPO.** Every open web remote asked the player for its state every 2 seconds, each time with
+  several IP-control queries, and the player accepts a single IP-control client. The plugin now computes the state once
+  for all open remotes, and asks the output format, sound track and subtitles again only every 10 seconds or when the
+  title or chapter changes. With several remotes open (phone, tablet, Android app) the player is much less busy.
+- **Safer updates.** The **Update** button downloads with a time limit, puts the first file back if the second cannot
+  be written, and refuses a second update started at the same time. From this release the files are also checked
+  against a `SHA256SUMS` list published with the release (older releases without it are still accepted).
+- **Chapter thumbnails** are no longer open to anyone who can reach Emby: the web remote receives short-lived signed
+  links, and the thumbnail cache is kept under 300 MB (oldest pictures deleted first).
+- **Two quick play requests** for different films no longer start two playbacks at once.
+- **Player patch update routes** answer only the players configured in the plugin.
+- **Synology install check:** the package validates the API key (hexadecimal) and the port (digits) before using them,
+  and reads its saved settings file instead of running it.
+- Emby.Oppo 0.29.0-beta5, Emby.IsoBluray 0.5.2 (unchanged). Android apps unchanged. Player patch 1.7.0 (unchanged).
+
+Technical:
+
+- Play requests are serialised by a semaphore around stop + start (`OppoSessionController.StartPlayback`).
+- Admin check through `IAuthorizationContext` + `IUserManager` (`AdminAccess`); settings writes (remote, TV pairing and
+  the settings page's `UpdateConfiguration`) share one lock.
+- `/Oppo/Remote/State`: one in-flight computation per (tracks, language), reused 1.5 s; IP queries #QHS/#QAT/#QST
+  cached 10 s per (title, chapter). #QPL, #QCH and the HTTP queries are unchanged.
+- Chapter thumbnail token: `expiry.HMAC-SHA256(itemId|index|expiry)`, secret generated once in Emby's cache folder,
+  valid 12 to 18 hours.
+- ffmpeg processes of the thumbnails and the audio analysis are killed in a `finally`; empty catch blocks of the patch
+  paths log at Debug.
+- CI runs the offline bench (TV page, Range parsing, path containment, IP-control replies, thumbnail tokens,
+  SHA256SUMS) before building and before each release; the release publishes `SHA256SUMS`.
+
 ## v0.29.0-beta4
 
 Pre-release. A Synology package fix on top of 0.29.0-beta3 (everything in it is included).
