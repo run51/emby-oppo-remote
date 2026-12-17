@@ -3581,7 +3581,7 @@
     bg.classList.remove('on'); logo.hidden = true; $('p-title').hidden = false;
     $('pv-art').style.backgroundImage = '';
     playerArt = null;
-    badgeBox.textContent = ''; row.textContent = ''; box.hidden = true; chapterTimes = []; chapterList = []; $('chap-hero').hidden = true;
+    badgeBox.textContent = ''; row.textContent = ''; box.hidden = true; chapterTimes = []; chapterList = []; chapterItem = null; $('chap-hero').hidden = true;
     if (!itemId || !uid()) return;
     emby('/Users/' + uid() + '/Items/' + itemId, { Fields: 'MediaSources,PartCount' }).then(function (item) {
       if (playerItemId !== itemId) return;
@@ -3619,12 +3619,39 @@
           row.appendChild(b);
         });
         chapterTimes = list.map(function (c) { return c.Seconds; });
-        chapterList = list; chapterItem = item.Id;
+        chapterList = list; chapterItem = item.Id; chapterFetched = Date.now();
         box.hidden = false;
         markChapter(last.chapterText, true);
       });
     }).catch(function () { /* item unavailable: plain display */ });
   }
+
+  /** The thumbnail links carry a token valid 12 to 18 h: a page left open overnight asks for fresh ones, once the list is
+      older than 6 h or when a picture fails to load (at most every 5 minutes). */
+  var chapterFetched = 0, chapterRefreshing = false, chapterRefreshAt = 0;
+  function chapterUrl(id, c) { return API + '/ChapterImage?Id=' + encodeURIComponent(id) + '&Index=' + c.Index + '&Token=' + encodeURIComponent(c.Token || ''); }
+  function refreshChapterTokens(force) {
+    var id = chapterItem;
+    if (!id || chapterRefreshing) return;
+    var age = Date.now() - chapterFetched;
+    if (!(age > 6 * 3600 * 1000 || (force && Date.now() - chapterRefreshAt > 300000))) return;
+    chapterRefreshing = true; chapterRefreshAt = Date.now();
+    remote('/Chapters', { Id: id }).then(function (list) {
+      if (!list || chapterItem !== id) return;
+      chapterList = list; chapterFetched = Date.now();
+      var imgs = document.querySelectorAll('#chapters .chap');
+      Array.prototype.forEach.call(imgs, function (b) {
+        var c = list[parseInt(b.getAttribute('data-index'), 10)], img = b.querySelector('img');
+        if (c && img) img.src = chapterUrl(id, c);
+      });
+      $('ch-img').removeAttribute('src');
+      markChapter(last.chapterText, true);
+    }).catch(function () { /* next time */ }).then(function () { chapterRefreshing = false; });
+  }
+  document.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'IMG' && (t.id === 'ch-img' || (t.parentNode && t.parentNode.className === 'thumb'))) refreshChapterTokens(true);
+  }, true);
 
   /** Current chapter from the OPPO's position and the film's chapter marks (the list the thumbnails show), so that
       the number, the picture and the strip agree. The OPPO's own count (#QCH counts every mark of the disc's playlist:
@@ -3661,7 +3688,8 @@
     var hero = $('chap-hero');
     var c = current >= 0 ? chapterList[current] : null;
     if (!c || !chapterItem) { hero.hidden = true; return; }
-    var src = API + '/ChapterImage?Id=' + encodeURIComponent(chapterItem) + '&Index=' + c.Index + '&Token=' + encodeURIComponent(c.Token || '');
+    refreshChapterTokens(false);
+    var src = chapterUrl(chapterItem, c);
     if ($('ch-img').getAttribute('src') !== src) $('ch-img').src = src;
     $('ch-n').textContent = t('chapter_of', c.Index + 1, chapterList.length);
     $('ch-name').textContent = c.Name && !/^(chap|kapitel|cap[ií]tulo|\d+$)/i.test(c.Name.trim()) ? c.Name : '';
