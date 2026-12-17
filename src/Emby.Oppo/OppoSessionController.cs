@@ -131,7 +131,17 @@ namespace Emby.Oppo
 
         // ------------------------------------------------------------------ Playback
 
+        // Serialises play requests: two requests arriving together must not both pass StopMonitoring and start two loops.
+        private readonly SemaphoreSlim _startLock = new SemaphoreSlim(1, 1);
+
         private async Task StartPlayback(PlayRequest request)
+        {
+            await _startLock.WaitAsync().ConfigureAwait(false);
+            try { await StartPlaybackLocked(request).ConfigureAwait(false); }
+            finally { _startLock.Release(); }
+        }
+
+        private async Task StartPlaybackLocked(PlayRequest request)
         {
             if (request.ItemIds == null || request.ItemIds.Length == 0) return;
             var item = _libraryManager.GetItemById(request.ItemIds[0]);
@@ -178,6 +188,9 @@ namespace Emby.Oppo
             _requestedPart = requestedPart;
             _mainMovie = mainMovie;
 
+            // Safety net: a previous source still registered is cancelled, never left running.
+            var previous = _playback;
+            if (previous != null) { try { previous.Cancel(); } catch (Exception ex) { _logger.Debug("OPPO: cancelling previous playback: {0}", ex.Message); } }
             var cts = new CancellationTokenSource();
             _playback = cts;
             _item = item;
@@ -1067,7 +1080,7 @@ namespace Emby.Oppo
             if (cts == null) return;
             var item = _item;
             _item = null;
-            cts.Cancel();
+            cts.Cancel();   // not disposed here: the loop still holds its token
             if (_isMain) SoundWatch.Reset();
             if (reportStopped && item != null)
             {
