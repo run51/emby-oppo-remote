@@ -4,6 +4,8 @@
 
 Pre-release. A reliability release on top of 0.29.0-beta4 (everything in it is included).
 
+- **Open button in Package Center** (Synology, contributed by AceOfSnakes, #6): **Open** on the package, or **OPPO
+  Remote** in DSM's main menu, opens the web remote, on the Emby port chosen in the install wizard.
 - **Who can do what from the web remote.** Restarting the OPPO over SSH and saving settings (the automatic picture
   mode of the Room page) are now for **Emby administrators only**. Any signed-in user can still drive
   the player, switch its input and adjust its picture. For other users the remote greys these controls and says why,

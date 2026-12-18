@@ -60,7 +60,7 @@ SPK_FILE="${PKG_NAME}-${PKG_VER}.spk"
 # 2. Gather Release DLLs into payload/
 mkdir -p "$PAYLOAD_DIR"
 rm -f "$PAYLOAD_DIR"/*.dll
-find .. -path "*/bin/Release/*" -type f -name "Emby*.dll" -exec cp -t "./$PAYLOAD_DIR" {} +
+find ../src/Emby.Oppo/bin/Release ../src/Emby.IsoBluray/bin/Release -type f \( -name "Emby.Oppo.dll" -o -name "Emby.IsoBluray.dll" \) -exec cp -t "./$PAYLOAD_DIR" {} +
 
 shopt -s nullglob
 DLLS=("$PAYLOAD_DIR"/*.dll)

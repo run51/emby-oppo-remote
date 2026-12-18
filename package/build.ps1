@@ -42,8 +42,8 @@ $SpkFile = "$PkgName-$PkgVer.spk"
 New-Item -ItemType Directory -Force -Path $PayloadDir | Out-Null
 Remove-Item -Force -ErrorAction SilentlyContinue (Join-Path $PayloadDir "*.dll")
 
-Get-ChildItem -Path ".." -Filter "Emby*.dll" -Recurse -File |
-    Where-Object { $_.FullName -match '[/\\]bin[/\\]Release[/\\]' } |
+# only the two plugins' own Release folders: the test projects keep copies of the same DLLs in their bin folders
+Get-ChildItem -Path "../src/Emby.Oppo/bin/Release", "../src/Emby.IsoBluray/bin/Release" -Include "Emby.Oppo.dll", "Emby.IsoBluray.dll" -Recurse -File |
     Copy-Item -Destination $PayloadDir -Force
 
 $Dlls = @(Get-ChildItem (Join-Path $PayloadDir "*.dll"))

@@ -49,6 +49,12 @@ case "$WP" in
 esac
 PORT="${PORT:-8096}"
 
+# The Package Center "Open" button (ui/config) points at Emby's port: the one chosen in the wizard, not always 8096
+UI_CFG="${SYNOPKG_PKGDEST}/ui/config"
+if [ -f "$UI_CFG" ]; then
+    sed -i 's/"port": *"[0-9]*"/"port": "'"$PORT"'"/' "$UI_CFG"
+fi
+
 if [ "$SYNOPKG_PKG_STATUS" = "UPGRADE" ]; then
     ACTION_TEXT="Upgraded"
 else
