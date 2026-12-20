@@ -1462,6 +1462,12 @@
   .pic-wait { color: var(--muted); font-size: 14px; padding: 14px 2px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
   .pic-wait button { min-height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-weight: 600; }
   @media (min-width: 1100px) and (orientation: landscape) { #pic-box .pic-foot .primary { display: none; } }
+  /* the OPPO readout: picture labels (4K, rate, depth, Dolby Vision) fit on one line on a phone: tighter label column, gaps and padding */
+  html .display .dp { gap: 8px; }
+  html .display .dp > b { flex-basis: 40px; }
+  html .display .fls { gap: 4px; }
+  html .display .fl, html .display .vb { padding: 0 7px; }
+  @media (max-width: 389px) { html .display .fl, html .display .vb { padding: 0 6px; font-size: 12px; } html .display .dp > b { flex-basis: 36px; } }
 </style>
 </head>
 <body>
