@@ -4,6 +4,14 @@
 
 Pre-release. A reliability release on top of 0.29.0-beta4 (everything in it is included).
 
+- **The web remote's OPPO line is filled again.** In the 0.29.0 betas the line (the picture in labels and the sound under
+  it) stayed empty whenever the Image tile knew its mode, which is every film started with an automatic picture mode:
+  only the Ampli line showed. The two updates are independent again.
+- **The picture labels fit on one line** in the playback readout on a phone (4K, rate, depth, **Dolby Vision** used to wrap
+  onto a second line, with the sound on a third): tighter label column and label padding.
+- **TV page: the Atmos and DTS:X filters work.** They looked for the words in the track's codec name, which for Emby is
+  only `truehd` or `dts`, so they found nothing; they now also read the track's profile and title, where the plugin
+  writes "TrueHD Atmos" and "DTS:X" (the TrueHD filter was not affected).
 - **Open button in Package Center** (Synology, contributed by AceOfSnakes, #6): **Open** on the package, or **OPPO
   Remote** in DSM's main menu, opens the web remote, on the Emby port chosen in the install wizard.
 - **Who can do what from the web remote.** Restarting the OPPO over SSH and saving settings (the automatic picture
