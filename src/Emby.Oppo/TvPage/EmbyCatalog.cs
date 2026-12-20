@@ -68,6 +68,9 @@ namespace Emby.Oppo.TvPage
             return three;
         }
 
+        /// <summary>The track's Profile and Title (Emby's codec alone says "dts" or "truehd"; the plugin writes "DTS:X" / "TrueHD Atmos" there, see AudioExtras), for the Atmos / DTS:X filters.</summary>
+        private static string AudioTag(MediaStream a) => ((a.Profile ?? "") + " " + (a.Title ?? "")).Trim();
+
         private static string Layout(int? channels) => channels == null ? "" : channels >= 8 ? "7.1" : channels >= 6 ? "5.1" : channels == 2 ? "stereo" : channels == 1 ? "mono" : "";
 
         private TvSnapshot Build()
@@ -221,7 +224,10 @@ namespace Emby.Oppo.TvPage
                             if (v.Disc) v.FormatLabel = res == "4K" ? "UHD Blu-ray" : h > 0 && h < 700 ? "DVD" : "Blu-ray";
                         }
                         foreach (var a in streams.Where(s => s.Type == MediaStreamType.Audio))
+                        {
                             v.Audios.Add((Lang(a.Language) + " " + (a.Codec ?? "").ToUpperInvariant() + " " + Layout(a.Channels)).Trim());
+                            v.AudioTags.Add(AudioTag(a));
+                        }
                         f.Versions.Add(v);
                     }
             }
@@ -245,7 +251,7 @@ namespace Emby.Oppo.TvPage
             lock (Derived)
                 if (Derived.TryGetValue(video.InternalId, out var hit) && hit.Stamp == stamp)
                 {
-                    f.Video = hit.Film.Video; f.Range = hit.Film.Range; f.Audio = hit.Film.Audio; f.Audios = hit.Film.Audios; f.Subs = hit.Film.Subs; f.FormatLabel = hit.Film.FormatLabel;
+                    f.Video = hit.Film.Video; f.Range = hit.Film.Range; f.Audio = hit.Film.Audio; f.Audios = hit.Film.Audios; f.AudioTags = hit.Film.AudioTags; f.Subs = hit.Film.Subs; f.FormatLabel = hit.Film.FormatLabel;
                     return;
                 }
             var streams = video.GetMediaStreams() ?? new List<MediaStream>();
@@ -265,7 +271,10 @@ namespace Emby.Oppo.TvPage
                 if (f.Disc) f.FormatLabel = res == "4K" ? "UHD Blu-ray" : h > 0 && h < 700 ? "DVD" : "Blu-ray";
             }
             foreach (var a in streams.Where(s => s.Type == MediaStreamType.Audio))
+            {
                 f.Audios.Add((Lang(a.Language) + " " + (a.Codec ?? "").ToUpperInvariant() + " " + Layout(a.Channels)).Trim());
+                f.AudioTags.Add(AudioTag(a));
+            }
             f.Audio = f.Audios.FirstOrDefault() ?? "";
             foreach (var s in streams.Where(s => s.Type == MediaStreamType.Subtitle)) { string l = Lang(s.Language); if (l.Length > 0) f.Subs.Add(l); }
             lock (Derived) Derived[video.InternalId] = (stamp, f);

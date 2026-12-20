@@ -35,6 +35,8 @@ namespace Emby.Oppo.TvPage
         /// <summary>Main audio track, e.g. "English TRUEHD 7.1".</summary>
         public string Audio = "";
         public List<string> Audios = new List<string>();
+        /// <summary>What Emby knows of each audio track beyond its codec (Profile "DTS:X", "TrueHD Atmos"; Title "Dolby Atmos"): only for the Atmos / DTS:X filters, never shown.</summary>
+        public List<string> AudioTags = new List<string>();
         public List<string> Subs = new List<string>();
         /// <summary>A disc (Blu-ray / DVD image or folder): it has menus, "Film seul" makes sense.</summary>
         public bool Disc;
@@ -57,7 +59,7 @@ namespace Emby.Oppo.TvPage
             if (v.Video.Length > 0) c.Video = v.Video;
             c.Range = v.Range; c.Container = v.Container; c.SizeGb = v.SizeGb; c.Disc = v.Disc; c.FormatLabel = v.FormatLabel;
             if (v.Minutes > 0) c.Minutes = v.Minutes;
-            if (v.Audios.Count > 0) { c.Audios = v.Audios; c.Audio = v.Audios[0]; }
+            if (v.Audios.Count > 0) { c.Audios = v.Audios; c.Audio = v.Audios[0]; c.AudioTags = v.AudioTags; }
             return c;
         }
     }
@@ -76,6 +78,7 @@ namespace Emby.Oppo.TvPage
         public bool Disc;
         public string FormatLabel = "";
         public List<string> Audios = new List<string>();
+        public List<string> AudioTags = new List<string>();
     }
 
     /// <summary>One disc of a multi-disc movie.</summary>

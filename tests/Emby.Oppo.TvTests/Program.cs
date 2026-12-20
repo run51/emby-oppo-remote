@@ -61,6 +61,19 @@ namespace Emby.Oppo.TvTests
         /// RETURN on a scrolled grid puts the focus on the tab bar: the tabs are items only at the top of the grid, so the
         /// scene must be back at the top and offer items (it offered none, and the player could not move any more).
         /// </summary>
+        // Emby's codec of an Atmos / DTS:X track is "truehd" / "dts"; the Profile and Title the plugin writes carry the word
+        private static void AudioKindFilters()
+        {
+            var plain = new TvFilm { Audio = "French DTS 5.1", Audios = { "French DTS 5.1" } };
+            Check(!TvPageViews.Match(plain, "dtsx") && !TvPageViews.Match(plain, "atmos"), "a DTS 5.1 film is neither DTS:X nor Atmos");
+            var x = new TvFilm { Audio = "French DTS 7.1", Audios = { "French DTS 7.1" }, AudioTags = { "DTS:X" } };
+            Check(TvPageViews.Match(x, "dtsx") && !TvPageViews.Match(x, "atmos"), "DTS:X from the track's profile");
+            var at = new TvFilm { Audio = "English TRUEHD 7.1", Audios = { "English TRUEHD 7.1", "French DTS 5.1" }, AudioTags = { "TrueHD Atmos Dolby Atmos", "DTS-HD MA" } };
+            Check(TvPageViews.Match(at, "atmos") && !TvPageViews.Match(at, "dtsx") && TvPageViews.Match(at, "truehd"), "Atmos from the profile or the title, TrueHD from the codec");
+            var ma = new TvFilm { Audio = "French DTS 5.1", Audios = { "French DTS 5.1" }, AudioTags = { "DTS-HD MA" } };
+            Check(!TvPageViews.Match(ma, "dtsx"), "DTS-HD MA is not DTS:X");
+        }
+
         private static void GenreAndDecadeFilters()
         {
             var catalog = SampleCatalog.Synthetic(60, 4);
@@ -296,6 +309,7 @@ namespace Emby.Oppo.TvTests
             Units();
             BackOnScrolledGrid();
             GenreAndDecadeFilters();
+            AudioKindFilters();
             if (dump != null) Directory.CreateDirectory(dump);
             foreach (var set in sets)
             {

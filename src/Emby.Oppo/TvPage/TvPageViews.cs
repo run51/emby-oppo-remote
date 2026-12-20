@@ -57,7 +57,8 @@ namespace Emby.Oppo.TvPage
         private static bool AudioHas(TvFilm f, string pattern)
         {
             var re = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-            return re.IsMatch(f.Audio ?? "") || (f.Audios != null && f.Audios.Any(a => re.IsMatch(a ?? "")));
+            return re.IsMatch(f.Audio ?? "") || (f.Audios != null && f.Audios.Any(a => re.IsMatch(a ?? "")))
+                || (f.AudioTags != null && f.AudioTags.Any(a => re.IsMatch(a ?? "")));
         }
 
         internal static bool Match(TvFilm f, string key, TvFrame root = null)
