@@ -3489,7 +3489,7 @@
     // The OPPO's outputs come with the polls that ask for the tracks: kept in between, cleared when nothing plays.
     if (!playing) last.outVideo = last.outAudio = last.outPic = null;
     if (s.PictureMode != null) picSync(s.PictureMode);
-    else if (s.OutputVideo !== undefined || s.OutputAudio !== undefined) {
+    if (s.OutputVideo !== undefined || s.OutputAudio !== undefined) {
       last.outVideo = s.OutputVideo || null; last.outAudio = s.OutputAudio || null; last.outPic = s.OutputPicture || null;
     }
     last.ampFormat = playing && s.Amp && s.Amp.On ? (s.Amp.Format || s.Amp.SoundMode || null) : null;
