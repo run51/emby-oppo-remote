@@ -91,8 +91,9 @@ jobs:
             '{ packages: [ {
                 package: "EmbyOppoIntegration", version: $ver, dname: "Emby Oppo integration",
                 desc: "Installs the custom Oppo plugin into Emby Server.",
-                link: $link, md5: $md5, size: $size, maintainer: "Ace Of Snakes, run51",
-                changelog: $changelog, silent_upgrade: true, deppkgs: "EmbyServer", conflictpkgs: null,
+                link: $link, md5: $md5, size: $size, maintainer: "run51", maintainer_url: "https://github.com/run51/emby-oppo-remote/",
+                distributor: "run51", distributor_url: "https://run51.github.io/synology-packages/",
+                changelog: $changelog, silent_upgrade: false, deppkgs: "EmbyServer", conflictpkgs: null,
                 thumbnail: [$t72, $t256] } ] }' > gh-pages/index.json
           cat gh-pages/index.json
 
