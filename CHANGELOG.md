@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## v0.29.0-beta6
+
+Pre-release. Package details only, no change in behaviour of the plugin.
 
 - **Synology package details:** the maintainer is run51 (AceOfSnakes, who contributed the package, the Open button and the
   Package Center work, asked to be listed as a contributor only), with the maintainer and distributor links; and **DSM shows
   the upgrade wizard** at every upgrade (`silent_upgrade` is off), so the API key and the port can be changed then.
+- Emby.Oppo 0.29.0-beta6, Emby.IsoBluray 0.5.2 (unchanged). Android apps unchanged. Player patch 1.7.0 (unchanged).
 
 ## v0.29.0-beta5
 
